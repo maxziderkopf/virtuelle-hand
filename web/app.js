@@ -1,0 +1,214 @@
+// Bedienung: verbindet Rechenkern, 3D-Bild, Knoepfe, Regler, Kamera und Sprache.
+import { Hand, GESTEN, FOLGEN, FINGER_NAME, befehl, zahl } from './kern.js';
+import { Bild } from './bild.js';
+import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
+
+const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
+const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
+const neu = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
+
+// ---------------------------------------------------------------- Laden mit Fortschritt
+async function hole(name, art, fertig) {
+  const a = await fetch('./' + name); if (!a.ok) throw new Error(name + ' ' + a.status);
+  if (!a.body) return a[art]();
+  const l = a.body.getReader(), t = []; let n = 0;
+  for (;;) { const { done, value } = await l.read(); if (done) break; t.push(value); n += value.length; fertig(n); }
+  const b = new Blob(t); return art === 'json' ? JSON.parse(await b.text()) : b.arrayBuffer();
+}
+let hand, bild; const GROESSE = 3.4e6;
+try {
+  const [d, p] = await Promise.all([hole('hand_daten.json', 'json', () => {}), hole('hand_netze.bin', 'arrayBuffer', n => { $('ladebalken').style.width = Math.min(100, n / GROESSE * 100) + '%'; })]);
+  $('ladetext').textContent = 'Die Hand wird aufgebaut';
+  await new Promise(r => setTimeout(r, 30));
+  hand = new Hand(d, p); bild = new Bild($('bild'), d, p);
+} catch (e) { $('ladetext').textContent = 'Das 3D-Bild konnte nicht starten. Bitte die Seite neu laden oder einen anderen Browser nehmen.'; $('ladebalken').parentNode.remove(); throw e; }
+
+// ---------------------------------------------------------------- Zustand
+let alt = 0, takt = 0, hinweis = 0, lahm = 0;
+let tab = 'gesten', gruppe = 'Zeige', aktiv = 'offen', eigene = merk.lies('eigene', []), kamera = null;
+hand.tempo = merk.lies('tempo', 60) / 100;
+const sagt = (titel, text = '') => { if (titel) $('titel').textContent = titel; $('sagt').textContent = text; };
+function markiere(id) { aktiv = id; for (const b of alleKinder(document, '[data-g]')) b.classList.toggle('an', b.dataset.g === id); }
+
+function starte(b) {
+  if (b.art === 'stopp') return stopp();
+  kameraAus();
+  if (b.art === 'folge') hand.folge(b.liste()); else hand.neueGeste(b.ziel);
+  markiere(b.id); sagt(b.name);
+}
+function stopp() { kameraAus(); hand.stopp(); markiere(''); sagt('Gestoppt', 'Alle Motoren halten ihre Stellung.'); zeigeRegler(); }
+$('stopp').onclick = stopp;
+
+// ---------------------------------------------------------------- Reiter
+function zeige(t) {
+  tab = t; for (const b of alleKinder(document, '[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
+  for (const s of alleKinder(document, 'main section')) s.hidden = s.id !== t;
+  document.querySelector('main').scrollTop = 0; merk.setz('tab', t);
+  if (t === 'regler') zeigeRegler(); if (t === 'motoren') motorWerte();
+  if (t !== 'motoren') bild.zeigeMotor(0);
+}
+for (const b of alleKinder(document, '[data-tab]')) b.onclick = () => zeige(b.dataset.tab);
+
+// ---------------------------------------------------------------- Gesten
+function kachel(id, name, src, tu) { const b = neu('button', 'geste'); b.dataset.g = id; const i = neu('img'); i.alt = ''; if (src) i.src = src; b.append(i, neu('span', '', name)); b.onclick = tu; return b; }
+for (const [id, g] of Object.entries(GESTEN)) $('feste').append(kachel(id, g.name, '', () => starte({ art: 'geste', id, ...g })));
+for (const n of [1, 2, 3, 4, 5]) { const b = neu('button', 'knopf', n); b.dataset.g = 'zahl' + n; b.onclick = () => starte({ id: 'zahl' + n, name: String(n), ziel: zahl(n) }); $('zahlen').append(b); }
+for (const [id, g] of Object.entries(FOLGEN)) { const b = neu('button', 'knopf', g.name); b.dataset.g = id; b.onclick = () => starte({ art: 'folge', id, ...g }); $('folgen').append(b); }
+const lagenVon = z => { const q = Object.fromEntries(hand.ids.map(i => [i, 0])), { danach, ...r } = z; for (const [k, w] of Object.entries({ ...r, ...danach })) if (k in q) q[k] = hand.begrenzt(k, w); return hand.lagen({ ...q, dreh: 0 }); };
+function zeigeEigene() {
+  $('eigene').replaceChildren(...eigene.map((e, i) => {
+    const w = neu('div', 'eigen'), b = kachel('eigen' + e.id, e.name, e.bild, () => starte({ id: 'eigen' + e.id, name: e.name, ziel: e.q })), x = neu('button', 'weg', '×');
+    x.setAttribute('aria-label', e.name + ' löschen'); x.onclick = () => { eigene.splice(i, 1); merk.setz('eigene', eigene); zeigeEigene(); }; w.append(b, x); return w;
+  }));
+  $('keine').hidden = eigene.length > 0;
+}
+$('merken').onsubmit = ev => {
+  ev.preventDefault(); const name = $('name').value.trim() || 'Stellung ' + (eigene.length + 1), q = Object.fromEntries(Object.entries(hand.q).map(([k, w]) => [k, Math.round(w * 10) / 10]));
+  eigene.push({ id: Date.now(), name, q, bild: bild.miniatur(lagenVon(q)) }); merk.setz('eigene', eigene); $('name').value = ''; $('name').blur(); zeigeEigene(); sagt('', '„' + name + '“ ist gemerkt.'); hinweis = alt;
+};
+$('tempo').value = hand.tempo * 100;
+const fuelle = e => e.style.setProperty('--p', (e.value - e.min) / (e.max - e.min) * 100 + '%');
+const tempo = () => { hand.tempo = $('tempo').value / 100; $('tempowert').textContent = $('tempo').value + ' %'; fuelle($('tempo')); if (kamera) { kamera.tempo = hand.tempo; hand.tempo = 1; } merk.setz('tempo', +$('tempo').value); };
+$('tempo').oninput = tempo; tempo();
+
+// ---------------------------------------------------------------- Regler
+const GRUPPEN = { D: 'Daumen', Zeige: 'Zeige', Mittel: 'Mittel', Ring: 'Ring', Klein: 'Klein', Arm: 'Arm' }, KURZ = { _g: 'Unten beugen', _v: 'Vorn beugen', _s: 'Seitlich', D_sw: 'Schwenken', D_ro: 'Rollen', D_s: 'Seitlich', D_g: 'Unten beugen', D_v: 'Spitze beugen', dreh: 'Unterarm drehen', hgb: 'Handgelenk beugen', hgs: 'Handgelenk seitlich', wo: 'Handfläche wölben' };
+const idsVon = g => g === 'Arm' ? ['dreh', 'hgb', 'hgs', 'wo'] : hand.ids.filter(i => i.startsWith(g + '_'));
+let schieber = {};
+for (const [g, n] of Object.entries(GRUPPEN)) { const b = neu('button', '', n); b.dataset.gr = g; b.onclick = () => { gruppe = g; zeigeRegler(true); }; $('gruppen').append(b); }
+function zeigeRegler(bauen) {
+  if (bauen || !Object.keys(schieber).length || !(idsVon(gruppe)[0] in schieber)) {
+    for (const b of alleKinder($('gruppen'), 'button')) b.classList.toggle('an', b.dataset.gr === gruppe);
+    schieber = {}; $('schieber').replaceChildren(...idsVon(gruppe).map(id => {
+      const b = hand.bew[id], w = neu('div', 'regler'), l = neu('label'), o = neu('output'), e = neu('input'), s = neu('small');
+      Object.assign(e, { type: 'range', id: 'r_' + id, min: b.von, max: b.bis, step: 1 }); l.htmlFor = e.id;
+      l.append(neu('span', '', KURZ[id] || KURZ[id.slice(-2)]), o); w.append(l, e, s);
+      e.oninput = () => { kameraAus(); hand.wunsch({ [id]: +e.value }); markiere(''); sagt('Von Hand'); werte(id); };
+      schieber[id] = { e, o, s }; return w;
+    }));
+  }
+  for (const id in schieber) { schieber[id].e.value = hand.ziel[id]; werte(id); }
+}
+function werte(id) {
+  const { e, o, s } = schieber[id], ist = Math.round(hand.q[id]), soll = Math.round(hand.ziel[id]); fuelle(e);
+  const t = soll + (hand.bew[id].einheit === '%' ? ' %' : '°'); if (o.textContent !== t) o.textContent = t;
+  const steht = Math.abs(ist - soll) > 2 && Math.abs(hand.v[id]) < 1, x = steht ? 'Hält bei ' + ist + (hand.bew[id].einheit === '%' ? ' %' : '°') + ' an' : ''; if (s.textContent !== x) s.textContent = x;
+}
+$('null').onclick = () => { kameraAus(); hand.wunsch(Object.fromEntries(idsVon(gruppe).map(i => [i, 0]))); markiere(''); sagt('Von Hand'); zeigeRegler(); };
+
+// ---------------------------------------------------------------- Motoren
+let gewaehlt = 0;
+const zeilen = hand.motoren.map(m => {
+  const b = neu('button', 'motor'), o = neu('output'), i = neu('i'); const wo = m.motor > 22 ? 'im Sockel' : 'im Unterarm';
+  b.append(neu('b', '', m.motor), neu('span', '', m.bewegung.replace('flaeche', 'fläche').replace('woelben', 'wölben').replace(/^Klein /, 'Kleiner Finger ').replace(/^(Zeige|Mittel|Ring) /, '$1finger ')), o, i, neu('small', '', `${wo}, Platine ${m.platine}, Stecker ${m.stecker}`));
+  b.onclick = () => { gewaehlt = gewaehlt === m.motor ? 0 : m.motor; zeilen.forEach((z, k) => z.b.classList.toggle('an', hand.motoren[k].motor === gewaehlt)); if (gewaehlt && !bild.technikAn) technik(true); if (gewaehlt && !bild.ganz) ganz(true); bild.zeigeMotor(gewaehlt); };
+  $('motorliste').append(b); return { b, o, i };
+});
+function motorWerte() { hand.motorWinkel().forEach((w, k) => { const t = Math.round(w) + '°'; if (zeilen[k].o.textContent !== t) { zeilen[k].o.textContent = t; zeilen[k].i.style.setProperty('--w', w / 180); } }); }
+
+// ---------------------------------------------------------------- Blick
+const SEITEN = ['Innenseite', 'Daumenseite', 'Rücken'];
+$('seite').onclick = () => { const s = SEITEN[(SEITEN.indexOf(bild.seite) + 1) % 3]; $('seite').textContent = s; bild.blick(s); };
+function ganz(an) { $('ganz').setAttribute('aria-pressed', an); bild.blick(bild.seite, an); }
+$('ganz').onclick = () => ganz(!bild.ganz);
+function technik(an) { $('technik').setAttribute('aria-pressed', an); bild.zeigeTechnik(an); stelle(); }
+$('technik').onclick = () => technik(!bild.technikAn);
+
+// ---------------------------------------------------------------- Kamera
+// Die Hand-Erkennung (MediaPipe Tasks Vision 1.5.0 von Google, Lizenz Apache 2.0, unveraendert) liegt als eigene Dateien in mp/. Sie wuerde jede Minute Nutzungszahlen an Google melden: hier gesperrt.
+const holen = self.fetch.bind(self);
+self.fetch = (u, o) => /^https:\/\/([\w-]+\.)*(googleapis|gstatic)\.com\//.test(String(u?.url ?? u)) ? Promise.resolve(new Response('')) : holen(u, o);
+const PAKET = './mp/', kamText = t => { $('kamtext').textContent = t; }, KAMTEXT = $('kamtext').textContent;
+let erkenner = null, wunsch = 0;                                         // erkenner bleibt geladen, wunsch zaehlt Start/Stopp
+
+async function ladeErkenner(fertig) {
+  if (erkenner) return erkenner;
+  const [mp, modell] = await Promise.all([import(PAKET + 'vision_bundle.mjs'), hole('mp/hand_landmarker.task', 'arrayBuffer', n => fertig(Math.min(99, Math.round(n / 78191))))]);
+  fertig(null);
+  const satz = await mp.FilesetResolver.forVisionTasks(PAKET + 'wasm');
+  const mach = delegate => mp.HandLandmarker.createFromOptions(satz, { baseOptions: { modelAssetBuffer: new Uint8Array(modell.slice(0)), delegate }, runningMode: 'VIDEO', numHands: 1 });
+  try { erkenner = await mach('GPU'); } catch { erkenner = await mach('CPU'); }
+  return erkenner;
+}
+const knopfText = t => { $('kamstart').textContent = t; };
+function kameraAus() {
+  if ($('kamstart').textContent !== 'Kamera starten') kamText(KAMTEXT);
+  wunsch++; knopfText('Kamera starten'); $('video').hidden = true; if (!kamera) return;
+  const k = kamera; kamera = null; hand.tempo = k.tempo; k.strom.getTracks().forEach(t => t.stop()); $('film').srcObject = null; hand.stopp(); hand.liveArt = null;
+}
+$('kamstart').onclick = async () => {
+  if (kamera || $('kamstart').textContent !== 'Kamera starten') return kameraAus();
+  if (!navigator.mediaDevices?.getUserMedia) return kamText('Hier gibt es keine Kamera. Öffne den Link in Chrome auf dem Handy.');
+  const ich = ++wunsch, hinten = $('hinten').checked; let strom = null;
+  try {
+    knopfText('Abbrechen'); kamText('Kamera wird geöffnet …');
+    strom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: hinten ? 'environment' : 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
+    if (ich !== wunsch) throw { name: 'Abbruch' };
+    const film = $('film'); film.srcObject = strom; $('video').hidden = false; $('video').classList.toggle('spiegel', !hinten); await film.play();
+    await ladeErkenner(n => ich === wunsch && kamText(n === null ? 'Die Erkennung startet. Beim ersten Mal dauert das etwas.' : `Die Hand-Erkennung wird geladen: ${n} %`));
+    if (ich !== wunsch) throw { name: 'Abbruch' };
+    kamera = { strom, glatt: new Glatt(), ruhig: new Ruhig(), zuletzt: 0, da: null, bilder: 0, tempo: hand.tempo }; hand.tempo = 1;                  // beim Nachmachen volles Tempo
+    knopfText('Kamera ausschalten'); kamText(KAMTEXT); markiere(''); sagt('Kamera', 'Zeig deine Hand.'); kameraBild();
+  } catch (e) {
+    strom?.getTracks().forEach(t => t.stop()); if (ich !== wunsch) return; $('video').hidden = true; knopfText('Kamera starten');
+    kamText(e.name === 'NotAllowedError' ? self.claude ? 'Die Kamera ist hier nicht erlaubt. Hast du sie gerade freigegeben? Dann lädt die Seite neu, danach noch einmal starten. In der Claude-App geht sie nicht: Link in Chrome öffnen.' : 'Die Kamera ist für diese Seite gesperrt. Tippe oben neben der Adresse auf das Symbol, erlaube die Kamera und starte noch einmal.' : e.name === 'NotFoundError' ? 'Es wurde keine Kamera gefunden.' : e.name === 'NotReadableError' ? 'Eine andere App benutzt gerade die Kamera.' : 'Die Hand-Erkennung konnte nicht starten: ' + (e.message || e.name));
+  }
+};
+function kameraBild() {
+  const k = kamera; if (!k) return;
+  const film = $('film'), t = performance.now();
+  if (film.readyState >= 2 && t - k.zuletzt > 40) {
+    const dt = Math.min(0.2, (t - k.zuletzt) / 1000), c = $('punkte'), x = c.getContext('2d'); k.zuletzt = t; k.bilder++;
+    let e; try { e = erkenner.detectForVideo(film, t); } catch (f) { kameraAus(); erkenner = null; sagt('Kamera aus', 'Die Erkennung ist ausgefallen.'); return kamText('Die Hand-Erkennung ist ausgefallen. Starte die Kamera noch einmal oder lade die Seite neu.'); }
+    const l = e.landmarks[0]; c.width = film.videoWidth; c.height = film.videoHeight;
+    if (l) {
+      x.lineWidth = 5; x.lineCap = 'round'; x.strokeStyle = '#ff5a36'; x.beginPath(); for (const [a, b] of KNOCHEN) { x.moveTo(l[a].x * c.width, l[a].y * c.height); x.lineTo(l[b].x * c.width, l[b].y * c.height); } x.stroke();
+      const u = uebersetze(e.worldLandmarks[0], !$('links').checked, hand.d.daumen_posen, k.ruhig.art);
+      if (k.ruhig.nimm(u.art, dt)) hand.live(k.glatt.nimm({ ...u.finger, ...($('mitarm').checked ? u.arm : {}) }, dt), u.daumen, u.art);
+    }
+    if (!!l !== k.da) { k.da = !!l; sagt('', l ? 'Macht dich nach.' : 'Ich sehe keine Hand.'); hinweis = 0; }
+  }
+  requestAnimationFrame(kameraBild);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) kameraAus(); });
+
+// ---------------------------------------------------------------- Sprache
+const SR = self.SpeechRecognition || self.webkitSpeechRecognition; let ohr = null;
+function versteh(satz) {
+  const b = befehl(satz), li = neu('li'); li.append(neu('span', '', '„' + satz + '“'), neu('b', '', b ? b.name : 'nicht verstanden')); $('verlauf').prepend(li); while ($('verlauf').children.length > 6) $('verlauf').lastChild.remove();
+  if (b) starte(b); return b;
+}
+if (!SR) { $('hoeren').hidden = true; $('sprachtext').textContent = 'Dieser Browser kann nicht zuhören. Tippe deinen Befehl, zum Beispiel „Faust“, „Daumen hoch“ oder „drei“.'; }
+$('hoeren').onclick = () => {
+  if (ohr) { ohr.stop(); return; }
+  const o = ohr = new SR(); o.lang = 'de-DE'; o.interimResults = false; o.maxAlternatives = 3; o.continuous = false; $('hoeren').textContent = 'Ich höre zu …';
+  o.onresult = e => { const r = [...e.results[e.results.length - 1]].map(a => a.transcript.trim()); versteh(r.find(t => befehl(t)) || r[0]); };
+  o.onerror = e => { $('sprachtext').textContent = e.error === 'no-speech' ? 'Ich habe nichts gehört. Tippe auf „Sprechen“ und rede gleich los.' : e.error === 'network' ? 'Die Spracherkennung braucht Internet.' : 'Das Mikrofon ist hier nicht erlaubt. Hast du es gerade freigegeben, lädt die Seite neu. Sonst tippe den Befehl.'; };
+  o.onend = () => { ohr = null; $('hoeren').textContent = 'Sprechen'; }; try { o.start(); } catch { o.onend(); }
+};
+$('tippen').onsubmit = ev => { ev.preventDefault(); const t = $('satz').value.trim(); if (!t) return; if (versteh(t)) $('satz').value = ''; };
+
+// ---------------------------------------------------------------- Uhr
+function stelle() { bild.stelle(hand.lagen(), hand.motorWinkel(), hand.motoren); }
+function schritt(t) {
+  const dt = Math.min(0.1, (t - alt) / 1000 || 0); alt = t;
+  let rest = dt, vor = false; while (rest > 1e-4) { const s = Math.min(rest, 1 / 60); vor = hand.schritt(s) || vor; rest -= s; }
+  if (vor) { stelle(); lahm = dt > 0.05 ? lahm + 1 : Math.max(0, lahm - 1); if (lahm > 25) { lahm = -1e9; bild.sparsam(); } }        // langsames Handy: weniger Pixel und Schatten
+  const sperre = new Set(hand.ids.some(k => Math.abs(hand.ziel[k] - hand.q[k]) > 3) ? Object.values(hand.gesperrt) : []); bild.melde(sperre);
+  if (sperre.size && !hand.phasen.length && !kamera) { const g = [...sperre][0]; sagt('', 'Berührt ' + Hand.teilName(g) + ', darum geht es hier nicht weiter.'); hinweis = t; } else if (hinweis && t - hinweis > 1800) { $('sagt').textContent = ''; hinweis = 0; }
+  if (++takt % 6 === 0) { if (tab === 'motoren' && vor) motorWerte(); if (tab === 'regler') for (const id in schieber) { const s = schieber[id]; if (document.activeElement !== s.e || hand.phasen.length) s.e.value = hand.ziel[id]; werte(id); } }
+  bild.zeichne(dt);
+}
+self.HandApp = { hand, bild, schritt, versteh, zeige, kamera: () => kamera };                 // fuer Tests: ?still haelt die Uhr an
+const lauf = t => { schritt(t); requestAnimationFrame(lauf); };
+
+// ---------------------------------------------------------------- Start
+stelle(); new ResizeObserver(() => { bild.groesse(); bild.zeichne(0); }).observe($('buehne')); bild.groesse();
+zeigeEigene(); markiere('offen'); zeigeRegler(true);
+const start = d => {
+  const t = d?.tab || merk.lies('tab', 'gesten'); zeige($(t) ? t : 'gesten'); if (d?.q) { hand.setzeStellung(d.q, true); stelle(); if (d.titel) sagt(d.titel); markiere(d.aktiv ?? ''); }
+};
+self.claude?.hot?.snapshot?.(() => ({ tab, q: hand.q, titel: $('titel').textContent, aktiv }));
+if (self.claude?.hot?.ready) self.claude.hot.ready(start); else start(self.claude?.hot?.data);
+$('laden').remove(); if (!/still/.test(location.search)) requestAnimationFrame(lauf);
+const ids = Object.keys(GESTEN); (function kleine(i) { if (i >= ids.length) return; const src = bild.miniatur(lagenVon(GESTEN[ids[i]].ziel)); document.querySelector(`[data-g="${ids[i]}"] img`).src = src; setTimeout(kleine, 0, i + 1); })(0);

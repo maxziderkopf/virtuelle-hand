@@ -1,0 +1,45 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Menschenhand fuer den Kamera-Test</title><canvas id="c" width="640" height="480"></canvas>
+<script type="module">
+// Weiche Menschenhand (rechte Hand, Handflaeche zur Kamera) aus runden Staeben, als Shader gezeichnet. Masse in mm: x Daumenseite, y hoch, z zur Kamera.
+const gl = document.getElementById('c').getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+const F = `#version 300 es
+precision highp float; uniform vec4 A[24], B[24]; uniform mat3 R; uniform float zoom; out vec4 o;
+float stab(vec3 p, vec4 a, vec4 b){ vec3 d=b.xyz-a.xyz; float t=clamp(dot(p-a.xyz,d)/max(dot(d,d),1e-4),0.,1.); return length(p-a.xyz-d*t)-mix(a.w,b.w,t); }
+float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
+float hand(vec3 p){ float palm=1e4; for(int i=0;i<7;i++) palm=smin(palm,stab(p,A[i],B[i]),16.); float d=palm;
+  for(int f=0;f<5;f++){ float g=1e4; for(int k=0;k<3;k++) g=smin(g,stab(p,A[7+f*3+k],B[7+f*3+k]),3.); d=smin(d,g,f==4?9.:5.); } return d; }
+void main(){ vec2 u=(gl_FragCoord.xy-vec2(320.,240.))/240.; vec3 ro=vec3(0.,0.,620.), rd=normalize(vec3(u*zoom,-1.)); ro=ro*R; rd=rd*R; vec3 off=vec3(5.,72.,0.);
+  float t=380.; float d=1.; for(int i=0;i<110;i++){ d=hand(ro+rd*t+off); if(d<.15||t>900.) break; t+=d*.8; }
+  vec3 bg=mix(vec3(.60,.64,.63),vec3(.80,.82,.80),u.y*.5+.5); if(d>1.){ o=vec4(bg,1.); return; }
+  vec3 p=ro+rd*t+off; vec2 e=vec2(.6,0.); vec3 n=normalize(vec3(hand(p+e.xyy)-hand(p-e.xyy),hand(p+e.yxy)-hand(p-e.yxy),hand(p+e.yyx)-hand(p-e.yyx)));
+  vec3 L=normalize(vec3(-.45,.65,.75))*R; float l=clamp(dot(n,L),0.,1.), ao=clamp(hand(p+n*9.)/9.,.25,1.), s=1.; float h=4.; for(int i=0;i<24;i++){ float q=hand(p+L*h); s=min(s,8.*q/h); h+=max(q,1.5); if(s<.02||h>120.) break; }
+  vec3 k=vec3(.84,.60,.48); k=mix(k,vec3(.86,.50,.42),.35*smoothstep(12.,-4.,hand(p-n*14.)+14.)); float rand=pow(1.-clamp(dot(n,-rd),0.,1.),2.);
+  vec3 c=k*(.34*ao+.78*l*clamp(s,0.,1.))+vec3(.25,.07,.03)*rand*.5+.05*pow(clamp(dot(reflect(rd,n),L),0.,1.),20.); o=vec4(pow(clamp(c*1.12,0.,1.),vec3(.88)),1.); }`;
+const mk = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+const P = gl.createProgram(); gl.attachShader(P, mk(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}')); gl.attachShader(P, mk(gl.FRAGMENT_SHADER, F)); gl.linkProgram(P); gl.useProgram(P);
+const G = { Zeige: { m: [27, 92, 0], l: [43, 26, 22], r: 9 }, Mittel: { m: [8, 96, 0], l: [48, 30, 23], r: 9.3 }, Ring: { m: [-11, 90, 0], l: [44, 28, 23], r: 8.8 }, Klein: { m: [-28, 79, 0], l: [34, 21, 20], r: 7.6 } }, N = Object.keys(G), D = Math.PI / 180;
+// Haltung: je Finger [unten, mitte, seitlich] in Grad, Daumen: Punkte MCP, IP, Spitze
+export const POSEN = {
+  offen: { f: [[2, 6, 8], [0, 5, 1], [2, 6, -6], [4, 8, -15]], d: [[48, 48, 10], [66, 76, 12], [76, 100, 12]] },
+  faust: { f: [[82, 165, 0], [86, 168, 0], [86, 166, 0], [84, 160, 0]], d: [[42, 56, 22], [34, 82, 38], [12, 88, 46]] },
+  peace: { f: [[0, 4, 10], [0, 4, -9], [84, 165, 0], [84, 160, 0]], d: [[40, 54, 24], [24, 76, 42], [0, 82, 48]] },
+  ok: { f: [[52, 78, 0], [12, 16, -2], [6, 12, -8], [2, 10, -16]], d: [[45, 47, 28], [47, 74, 45], [38, 92, 57]] },
+  zeigen: { f: [[0, 4, 2], [86, 168, 0], [86, 166, 0], [84, 160, 0]], d: [[40, 54, 24], [28, 78, 42], [6, 84, 48]] },
+  hoch: { f: [[82, 165, 0], [86, 168, 0], [86, 166, 0], [84, 160, 0]], d: [[46, 50, 10], [54, 82, 8], [58, 109, 4]] },
+  daumenhoch: { f: [[82, 165, 0], [86, 168, 0], [86, 166, 0], [84, 160, 0]], d: [[54, 42, 8], [82, 56, 6], [108, 66, 4]], l: [-25, 5, 78] },   // so zeigt man es wirklich: Arm quer, Daumen nach oben
+  rock: { f: [[0, 4, 5], [86, 168, 0], [86, 166, 0], [0, 6, -10]], d: [[40, 54, 24], [28, 78, 42], [6, 84, 48]] },
+};
+const misch = (a, b, t) => Array.isArray(a) ? a.map((x, i) => misch(x, b[i], t)) : a + (b - a) * t;
+function zeichne(p, dreh, neig, kipp) {
+  const A = [], B = [], stab = (a, b, r, s) => { A.push(...a, r); B.push(...b, s); };
+  stab([14, 8, 0], [24, 86, 0], 14, 11); stab([5, 5, 0], [8, 90, 0], 14, 11.5); stab([-5, 5, 0], [-11, 84, 0], 14, 11); stab([-13, 8, 0], [-26, 74, 0], 13, 10); stab([22, 86, 0], [-24, 74, 0], 10, 9.5);
+  stab([9, -4, -1], [8, -170, -2], 19, 27); stab([-9, -4, -1], [-9, -170, -2], 18, 27);
+  N.forEach((n, i) => { const g = G[n], [u, v, s] = p.f[i]; let o = g.m, w = 0; [u, v * .57, v * .43].forEach((x, k) => { w += x; const l = g.l[k], e = [o[0] + l * Math.sin(s * D) * Math.cos(w * D), o[1] + l * Math.cos(s * D) * Math.cos(w * D), o[2] + l * Math.sin(w * D)]; stab(o, e, g.r - k * .7, g.r - .7 - k * .7); o = e; }); });
+  const d = [[24, 16, 6], ...p.d]; for (let k = 0; k < 3; k++) stab(d[k], d[k + 1], [15, 11.5, 10][k], [11.5, 10, 8.6][k]);
+  const c = Math.cos, q = Math.sin, a = dreh * D, b = neig * D, e = kipp * D;     // R: Hand -> Welt (um y, dann x, dann z), spaltenweise
+  const Y = [[c(a), 0, q(a)], [0, 1, 0], [-q(a), 0, c(a)]], X = [[1, 0, 0], [0, c(b), -q(b)], [0, q(b), c(b)]], Z = [[c(e), -q(e), 0], [q(e), c(e), 0], [0, 0, 1]], mm = (M, K) => M.map(r => K[0].map((_, j) => r.reduce((x, y, i) => x + y * K[i][j], 0))), M = mm(Z, mm(X, Y));
+  gl.uniform4fv(gl.getUniformLocation(P, 'A'), A.concat(Array(96 - A.length).fill(0))); gl.uniform4fv(gl.getUniformLocation(P, 'B'), B.concat(Array(96 - B.length).fill(0)));
+  gl.uniformMatrix3fv(gl.getUniformLocation(P, 'R'), false, [0, 1, 2].flatMap(j => M.map(r => r[j]))); gl.uniform1f(gl.getUniformLocation(P, 'zoom'), .26); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+self.menschenbild = (von, nach, t, lage = [0, 0, 0], links = false) => { const s = t * t * (3 - 2 * t); zeichne({ f: misch(POSEN[von].f, POSEN[nach].f, s), d: misch(POSEN[von].d, POSEN[nach].d, s) }, ...misch(POSEN[von].l || [0, 0, 0], POSEN[nach].l || [0, 0, 0], s).map((x, i) => x + lage[i])); const c = document.createElement('canvas'); c.width = 640; c.height = 480; const x = c.getContext('2d'); x.filter = 'blur(.7px)'; if (links) { x.translate(640, 0); x.scale(-1, 1); } x.drawImage(gl.canvas, 0, 0); return c.toDataURL('image/jpeg', .92); };
+</script>

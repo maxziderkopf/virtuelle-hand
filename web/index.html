@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Virtuelle Hand</title>
+<meta name="claude:search" content="Eine steuerbare 3D-Roboterhand mit 24 kleinen Motoren zum Ausprobieren im Browser. Gesten per Knopf, jedes Gelenk per Regler, dazu Kamera und Sprache; ein Aufpasser verhindert, dass Finger und Daumen zusammenstoßen. Große 3D-Bühne in Petrol mit korallrotem Stopp-Knopf, deutsch. Auch: Roboterhand-Simulator, bionische Hand, animatronische Hand.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b2a32);--ink:light-dark(#0d2b33,#eaf6f7);--leise:light-dark(#4b6870,#a5c4ca);--feld:light-dark(#dceef0,#164550);--feld2:light-dark(#c3e2e6,#1f5966);--petrol:#0f4c5c;--koralle:#ff5a36;--aktiv:light-dark(#0f4c5c,#7fd6e2);--aufaktiv:light-dark(#ffffff,#07272f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:minmax(0,46%) auto minmax(0,1fr);height:100vh;height:100dvh}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--koralle);outline-offset:2px}
+#buehne{position:relative;background:radial-gradient(120% 90% at 55% 35%,#2b8092 0,#145a6b 45%,#0b3c49 100%);color:#fff;overflow:hidden}
+canvas#bild{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#lage{position:absolute;left:16px;top:12px;max-width:56%;pointer-events:none;text-shadow:0 1px 10px #06303b}
+h1{margin:0;font-weight:800;font-size:clamp(26px,7vw,46px);line-height:1.05;letter-spacing:-.01em}
+#sagt{position:absolute;left:12px;bottom:12px;max-width:min(340px,calc(100% - 120px));margin:0;padding:8px 14px;border-radius:14px;background:#06303be0;color:#fff;font-size:15px;line-height:1.3;pointer-events:none}#sagt:empty{display:none}
+#blick{position:absolute;right:12px;top:12px;display:grid;gap:8px;justify-items:end}
+#blick button{background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px;font-weight:600;font-size:15px}
+#blick button[aria-pressed=true]{background:#fff;color:#0f4c5c}
+#stopp{position:absolute;right:12px;bottom:12px;width:84px;height:84px;border-radius:50%;background:var(--koralle);color:#2a0a02;font-weight:800;font-size:18px;box-shadow:0 6px 22px #06303b80}
+#stopp:active{transform:scale(.95)}
+#laden{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#0f4c5c;font-weight:600;padding:24px}
+#laden div{width:220px;height:8px;border-radius:4px;background:#ffffff33;overflow:hidden}#laden i{display:block;height:100%;width:0;background:var(--koralle)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--petrol);color:#fff}
+nav button{background:none;min-height:52px;font-weight:600;font-size:clamp(13px,3.7vw,16px);padding:0 2px;color:#cfe8ec}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{overflow-y:auto;overscroll-behavior:contain}
+section{padding:16px;max-width:640px;margin:auto}section[hidden]{display:none}[hidden]{display:none!important}
+h2{font-size:18px;font-weight:800;margin:24px 0 10px}h2:first-child{margin-top:0}
+p{margin:0 0 12px}.leise{color:var(--leise);font-size:15px}
+.gesten{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.geste{background:var(--feld);border-radius:14px;padding:6px 2px 10px;font-weight:600;font-size:14px;line-height:1.15;position:relative;width:100%}
+.geste img{display:block;width:100%;aspect-ratio:1;object-fit:contain;margin-bottom:2px}
+.knopf{background:var(--feld);border-radius:14px;padding:10px 14px;font-weight:600}
+.an{background:var(--aktiv)!important;color:var(--aufaktiv)}
+.zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.zahlen{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.zahlen button{font-size:22px;font-weight:800;padding:0;min-height:56px}
+.eigen{position:relative}.eigen .weg{position:absolute;right:0;top:0;width:44px;height:44px;border-radius:14px;background:none;font-size:20px;font-weight:600}
+form{display:flex;gap:8px;margin-top:10px}form input{flex:1;font-size:16px;min-height:48px;border:2px solid var(--feld2);border-radius:14px;background:var(--bg);padding:0 14px}
+.haupt{background:var(--aktiv);color:var(--aufaktiv);border-radius:14px;font-weight:800;padding:0 20px;min-height:48px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}.chips button{border-radius:22px;padding:0 6px;background:var(--feld);font-weight:600;font-size:15px}
+.regler{margin-bottom:14px}.regler label{display:flex;justify-content:space-between;gap:8px;font-weight:600}.regler output{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap}
+.regler small{display:block;min-height:19px;font-size:14px;color:light-dark(#b32f10,#ffab96);font-weight:600}
+input[type=range]{appearance:none;width:100%;height:44px;margin:0;background:none;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--aktiv) var(--p,50%),var(--feld2) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:30px;height:30px;border-radius:50%;background:var(--koralle);margin-top:-10px;border:3px solid var(--bg)}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:var(--feld2)}input[type=range]::-moz-range-progress{height:10px;border-radius:5px;background:var(--aktiv)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--koralle);border:3px solid var(--bg)}
+.wahl{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}.wahl input{width:24px;height:24px;accent-color:var(--koralle)}
+#video{position:relative;background:#06303b;border-radius:14px;overflow:hidden;aspect-ratio:4/3;margin:12px 0}#video video,#video canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#video.spiegel>*{transform:scaleX(-1)}
+#verlauf{list-style:none;padding:0;margin:14px 0}#verlauf li{padding:8px 0;border-top:1px solid var(--feld2);display:flex;justify-content:space-between;gap:12px}#verlauf b{text-align:right}
+.motor{display:grid;grid-template-columns:34px minmax(0,1fr) 52px;gap:4px 10px;align-items:center;width:100%;text-align:left;background:none;padding:8px 6px;border-radius:12px;border-bottom:1px solid var(--feld)}
+.motor b:first-child{font-size:18px}.motor output{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}.motor i{grid-column:2/4;height:8px;border-radius:4px;background:var(--feld2);overflow:hidden}.motor i::after{content:"";display:block;height:100%;width:100%;background:var(--aktiv);transform-origin:0 0;transform:scaleX(var(--w,0))}
+.motor small{color:var(--leise);font-size:13px;grid-column:2/4}.motor.an{color:var(--aufaktiv)}.motor.an small{color:inherit}.motor.an i::after{background:var(--koralle)}
+@media(max-width:340px){.gesten{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:820px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px}#buehne{grid-row:1/3}nav{grid-column:2}main{grid-column:2}#lage{left:28px;top:24px}#sagt{left:28px;bottom:28px}#stopp{right:24px;bottom:24px;width:104px;height:104px;font-size:21px}#blick{right:24px;top:24px}}
+@media(max-height:480px) and (min-width:600px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#buehne{grid-row:1/3}nav,main{grid-column:2}}
+</style>
+</head>
+<body>
+<div id="buehne">
+  <canvas id="bild" aria-label="3D-Bild der Roboterhand, mit dem Finger drehen"></canvas>
+  <div id="lage"><h1 id="titel">Offen</h1></div>
+  <p id="sagt" role="status"></p>
+  <div id="blick"><button id="seite" type="button">Innenseite</button><button id="ganz" type="button" aria-pressed="false">Ganzer Arm</button><button id="technik" type="button" aria-pressed="false">Technik</button></div>
+  <button id="stopp" type="button">Stopp</button>
+  <div id="laden"><span id="ladetext">Die Hand wird geladen</span><div><i id="ladebalken"></i></div></div>
+</div>
+<nav role="tablist" aria-label="Steuerung">
+  <button role="tab" type="button" data-tab="gesten" aria-selected="true">Gesten</button><button role="tab" type="button" data-tab="regler" aria-selected="false">Regler</button><button role="tab" type="button" data-tab="kamera" aria-selected="false">Kamera</button><button role="tab" type="button" data-tab="sprache" aria-selected="false">Sprache</button><button role="tab" type="button" data-tab="motoren" aria-selected="false">Motoren</button>
+</nav>
+<main>
+  <section id="gesten">
+    <div class="gesten" id="feste"></div>
+    <h2>Zahlen</h2><div class="zahlen" id="zahlen"></div>
+    <h2>Abläufe</h2><div class="zwei" id="folgen"></div>
+    <h2>Eigene Stellungen</h2><div class="gesten" id="eigene"></div>
+    <p class="leise" id="keine">Stelle die Hand mit den Reglern ein und merke sie dir hier.</p>
+    <form id="merken"><input id="name" maxlength="18" autocomplete="off" placeholder="Name der Stellung" aria-label="Name der Stellung"><button class="haupt">Merken</button></form>
+    <h2>Tempo</h2><div class="regler"><label for="tempo"><span>Langsam bis schnell</span><output id="tempowert"></output></label><input type="range" id="tempo" min="20" max="100" step="5"></div>
+  </section>
+  <section id="regler" hidden><div class="chips" id="gruppen"></div><div id="schieber"></div><button class="knopf" id="null" type="button">Diese Gruppe gerade stellen</button></section>
+  <section id="kamera" hidden>
+    <p id="kamtext">Halte eine Hand vor die Kamera. Die Roboterhand macht sie nach. Das Bild bleibt auf deinem Gerät.</p>
+    <button class="haupt" id="kamstart" type="button">Kamera starten</button>
+    <div id="video" hidden><video id="film" playsinline muted></video><canvas id="punkte"></canvas></div>
+    <label class="wahl"><input type="checkbox" id="links"> Ich zeige meine linke Hand</label>
+    <label class="wahl"><input type="checkbox" id="mitarm" checked> Arm und Handgelenk mitbewegen</label>
+    <label class="wahl"><input type="checkbox" id="hinten"> Rückkamera benutzen</label>
+  </section>
+  <section id="sprache" hidden>
+    <button class="haupt" id="hoeren" type="button" style="width:100%;min-height:64px;font-size:20px">Sprechen</button>
+    <p class="leise" id="sprachtext" style="margin-top:12px">Sag zum Beispiel „Faust“, „Daumen hoch“, „drei“, „Zeigefinger beugen“, „drehen“ oder „Stopp“.</p>
+    <form id="tippen"><input id="satz" autocomplete="off" placeholder="oder hier tippen" aria-label="Befehl tippen"><button class="haupt">Los</button></form>
+    <ul id="verlauf"></ul>
+  </section>
+  <section id="motoren" hidden><p class="leise">Tippe einen Motor an, dann leuchtet er im Arm auf. Der Balken zeigt seinen Winkel von 0 bis 180°.</p><div id="motorliste"></div></section>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

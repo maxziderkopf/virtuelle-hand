@@ -3,7 +3,7 @@ import { Hand, GESTEN, FOLGEN, FINGER_NAME, befehl, zahl } from './kern.js';
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
 import { Funk, erlaubnis, sauber } from './funk.js';
-const FASSUNG = 2;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
+const FASSUNG = 3;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -46,8 +46,8 @@ function zeige(t) {
   tab = t; for (const b of alleKinder(document, '[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
   for (const s of alleKinder(document, 'main section')) s.hidden = s.id !== t;
   document.querySelector('main').scrollTop = 0; merk.setz('tab', t);
-  if (t === 'regler') zeigeRegler(); if (t === 'motoren') motorWerte();
-  if (t !== 'motoren') bild.zeigeMotor(0); $('funk').setAttribute('aria-pressed', t === 'verbinden');
+  if (t === 'regler') zeigeRegler(); if (t === 'motoren') { motorWerte(); zeigeRichten(); }
+  if (t !== 'motoren') { bild.zeigeMotor(0); richteAus(); } $('funk').setAttribute('aria-pressed', t === 'verbinden');
 }
 for (const b of alleKinder(document, '[data-tab]')) b.onclick = () => zeige(b.dataset.tab);
 
@@ -103,10 +103,48 @@ let gewaehlt = 0;
 const zeilen = hand.motoren.map(m => {
   const b = neu('button', 'motor'), o = neu('output'), i = neu('i'); const wo = m.motor > 22 ? 'im Sockel' : 'im Unterarm';
   b.append(neu('b', '', m.motor), neu('span', '', m.bewegung.replace('flaeche', 'fläche').replace('woelben', 'wölben').replace(/^Klein /, 'Kleiner Finger ').replace(/^(Zeige|Mittel|Ring) /, '$1finger ')), o, i, neu('small', '', `${wo}, Platine ${m.platine}, Stecker ${m.stecker}`));
-  b.onclick = () => { gewaehlt = gewaehlt === m.motor ? 0 : m.motor; zeilen.forEach((z, k) => z.b.classList.toggle('an', hand.motoren[k].motor === gewaehlt)); if (gewaehlt && !bild.technikAn) technik(true); if (gewaehlt && !bild.ganz) ganz(true); bild.zeigeMotor(gewaehlt); };
-  $('motorliste').append(b); return { b, o, i };
+  b.onclick = () => waehle(gewaehlt === m.motor ? 0 : m.motor); $('motorliste').append(b); return { b, o, i };
 });
+function waehle(nr) {
+  gewaehlt = nr; zeilen.forEach((z, k) => z.b.classList.toggle('an', hand.motoren[k].motor === nr)); if (nr && !bild.technikAn) technik(true); if (nr && !bild.ganz) ganz(true); bild.zeigeMotor(nr);
+  if ($('richten').offen) { if (nr) richteMotor(nr); else richteAus(); }
+}
 function motorWerte() { hand.motorWinkel().forEach((w, k) => { const t = Math.round(w) + '°'; if (zeilen[k].o.textContent !== t) { zeilen[k].o.textContent = t; zeilen[k].i.style.setProperty('--w', w / 180); } }); }
+
+// ---------------------------------------------------------------- Motoren einrichten (nur mit der echten Hand)
+const NORMAL = [1500, 1000, 0, 0, 1800], BRAUCHT = hand.motoren.map((m, i) => {          // kleinster und groesster Winkel, den dieser Platz braucht
+  let von = 180, bis = 0; const b = hand.bew[m.id], c = m.mit && hand.bew[m.mit], q = Object.fromEntries(hand.ids.map(k => [k, 0]));
+  for (let u = 0; u <= 20; u++) for (let v = 0; v <= (c ? 20 : 0); v++) { q[m.id] = b.von + (b.bis - b.von) * u / 20; if (c) q[m.mit] = c.von + (c.bis - c.von) * v / 20; const w = hand.motorWinkel(q)[i]; von = Math.min(von, w); bis = Math.max(bis, w); }
+  return [von, bis];
+});
+const grad = w => Math.round(w) + '°';
+function richteMotor(nr) {
+  kameraAus(); hand.stopp(); markiere(''); const m = hand.motoren[nr - 1]; $('richten').offen = true; $('richten').hidden = false; zeilen[nr - 1].b.after($('richten'));
+  $('rname').textContent = `Motor ${nr}: ${zeilen[nr - 1].b.querySelector('span').textContent}`; fahre(nr, m.einbau_grad); zeilen[nr - 1].b.scrollIntoView({ block: 'start' });
+}
+function fahre(nr, w) { funk.richte(nr, Math.max(0, Math.min(180, w))); zeigeRichten(); }
+function richteAus() { if (!$('richten').offen) return; $('richten').offen = false; $('richten').hidden = true; funk.fertig(); zeigeRichten(); }
+function zeigeRichten() {
+  const an = funk.an && !!funk.kal, offen = $('richten').offen; $('richtstart').disabled = !an; $('richtstart').textContent = offen ? 'Einrichten beenden' : 'Motoren einrichten';
+  $('richttext').textContent = !an ? 'Zum Einrichten der echten Motoren zuerst unten links auf „Hand verbinden“ tippen.' : !funk.info.motoren ? 'Der ESP32 findet noch keine Motor-Platine. Du kannst dir alles ansehen, es dreht sich aber nichts.' : offen ? 'Es dreht sich immer nur der gewählte Motor. Am besten ist sein Seil dabei noch ab.' : 'Hier stellst du jeden echten Motor einmal richtig ein.';
+  if (offen && !funk.richtet) { $('richten').offen = false; $('richten').hidden = true; $('richtstart').textContent = 'Motoren einrichten'; return; }
+  if (!offen) return;
+  const { motor, winkel } = funk.richtet, k = funk.kal[motor - 1], [a, b] = BRAUCHT[motor - 1], von = k[3] / 10, bis = k[4] / 10, passt = von <= a + 1 && bis >= b - 1, ganz = von === 0 && bis === 180;
+  $('rwinkel').textContent = grad(winkel); $('rmitte').textContent = k[0] + ' µs'; $('rweg').textContent = Math.round(k[1] / 10) + ' %'; $('rum').checked = !!k[2]; for (const e of alleKinder($('richten'), '[data-w]')) e.classList.toggle('an', +e.dataset.w === winkel); $('reinbau').classList.toggle('an', winkel === hand.motoren[motor - 1].einbau_grad); $('reinbau').textContent = `Einbau-Stellung: ${grad(hand.motoren[motor - 1].einbau_grad)}`;
+  $('rprobe').textContent = `Dieser Platz braucht ${grad(a)} bis ${grad(b)}. ` + (ganz ? 'Fahr beide Enden an. Bleibt er vorher stehen oder brummt er, geh in kleinen Schritten zurück, bis er still ist, und tippe auf das passende Ende.' : passt ? `Er schafft ${grad(von)} bis ${grad(bis)}. Das reicht.` : `Er schafft nur ${grad(von)} bis ${grad(bis)}. Das reicht hier nicht. Nimm hier einen anderen Motor und diesen für einen Platz, der weniger braucht.`); $('rprobe').dataset.gut = ganz ? '' : passt;
+}
+{
+  const jetzt = () => funk.richtet, k = () => [...funk.kal[jetzt().motor - 1]], setz = (i, w, von, bis) => { if (!jetzt()) return; const n = k(); n[i] = Math.max(von, Math.min(bis, w(n[i]))); funk.stelleEin(jetzt().motor, n); zeigeRichten(); };
+  $('richtstart').onclick = () => { if ($('richten').offen) { waehle(0); richteAus(); } else { $('richten').offen = true; waehle(gewaehlt || 1); } };
+  for (const w of [0, 45, 90, 135, 180]) { const b = neu('button', 'knopf', w === 90 ? 'Mitte' : w + '°'); b.dataset.w = w; b.onclick = () => jetzt() && fahre(jetzt().motor, w); $('rfahrt').append(b); }
+  for (const d of [-10, -1, 1, 10]) { const b = neu('button', 'knopf', (d < 0 ? '−' : '+') + Math.abs(d) + '°'); b.onclick = () => jetzt() && fahre(jetzt().motor, Math.round(jetzt().winkel) + d); $('rfein').append(b); }
+  $('reinbau').onclick = () => jetzt() && fahre(jetzt().motor, hand.motoren[jetzt().motor - 1].einbau_grad);
+  $('mminus').onclick = () => setz(0, x => x - 5, 1000, 2000); $('mplus').onclick = () => setz(0, x => x + 5, 1000, 2000); $('wminus').onclick = () => setz(1, x => x - 10, 700, 1400); $('wplus').onclick = () => setz(1, x => x + 10, 700, 1400);
+  $('rum').onchange = () => setz(2, () => +$('rum').checked, 0, 1);
+  $('runten').onclick = () => jetzt() && setz(3, () => Math.round(jetzt().winkel * 10), 0, k()[4] - 100); $('roben').onclick = () => jetzt() && setz(4, () => Math.round(jetzt().winkel * 10), k()[3] + 100, 1800);
+  $('rneu').onclick = () => { if (!jetzt()) return; funk.stelleEin(jetzt().motor, [...NORMAL]); zeigeRichten(); };
+  $('rweiter').onclick = () => jetzt() && waehle(jetzt().motor % 24 + 1); $('rfertig').onclick = () => { waehle(0); richteAus(); };
+}
 
 // ---------------------------------------------------------------- Blick
 const SEITEN = ['Innenseite', 'Daumenseite', 'Rücken'];
@@ -199,13 +237,14 @@ const AUS = {
   fassung: 'Das Programm auf dem ESP32 passt nicht zu dieser App. Lade das neue Programm auf den ESP32.',
   weg: 'Die Verbindung ist abgerissen und kam nicht wieder. Die Hand hat angehalten.',
 };
-const funk = new Funk({ ids: hand.ids, merk, neu: () => zeigeFunk(), uebernimm: q => { hand.wunsch(q); hand.setzeStellung(q, true); hand.liveArt = null; if (!kamera) markiere(''); stelle(); zeigeRegler(); } });
+const funk = new Funk({ ids: hand.ids, merk, neu: () => { zeigeFunk(); zeigeRichten(); }, uebernimm: q => { hand.wunsch(q); hand.setzeStellung(q, true); hand.liveArt = null; if (!kamera) markiere(''); stelle(); zeigeRegler(); },
+  gesperrt: w => { const n = [...new Set(w.filter(Boolean).map(g => Hand.teilName(g).replace(/^d(en|ie) /, '').replace('kleinen', 'kleiner')))]; sagt('Gestoppt', `Der Aufpasser der echten Hand hat angehalten, sonst stößt etwas zusammen${n.length ? ` (${n.join(' und ')})` : ''}. Beim nächsten Tippen geht es weiter.`); hinweis = alt + 4000; } });
 let warAn = false, wach = null;
 function zeigeFunk() {
   const { zustand: z, info, wlan } = funk, an = funk.an, kann = !self.claude;
   $('funk').dataset.z = z; $('funkkurz').textContent = { aus: 'Hand verbinden', sucht: 'Suche …', an: 'Verbunden', weg: 'Neuer Versuch …' }[z];
   $('funkan').textContent = an ? 'Trennen' : z === 'aus' ? 'Verbinden' : 'Abbrechen'; $('funkan').hidden = $('selbst').hidden = !kann; $('funkhilfe').hidden = z !== 'aus' || !kann;
-  $('funktext').textContent = !kann ? 'In Claude geht das nicht. Öffne die App im Browser: maxziderkopf.github.io/virtuelle-hand' : z === 'aus' ? AUS[funk.grund] : z === 'sucht' ? 'Ich suche die Hand. Wenn dein Handy fragt, erlaube den Zugriff auf Geräte im lokalen Netzwerk.' : z === 'weg' ? 'Die Verbindung ist weg, die Hand hält an. Ich versuche es weiter.' : (info.motoren ? 'Verbunden.' : 'Verbunden. Der ESP32 rechnet mit, Motoren sind noch keine angeschlossen.') + (funk.hand === 'gestoppt' ? ' Die Hand ist gestoppt.' : '');
+  $('funktext').textContent = !kann ? 'In Claude geht das nicht. Öffne die App im Browser: maxziderkopf.github.io/virtuelle-hand' : z === 'aus' ? AUS[funk.grund] : z === 'sucht' ? 'Ich suche die Hand. Wenn dein Handy fragt, erlaube den Zugriff auf Geräte im lokalen Netzwerk.' : z === 'weg' ? 'Die Verbindung ist weg, die Hand hält an. Ich versuche es weiter.' : (info.motoren ? 'Verbunden.' : 'Verbunden. Der ESP32 rechnet mit, Motoren sind noch keine angeschlossen.') + (info.motoren === 12 ? ' Es antwortet nur eine der zwei Motor-Platinen.' : '') + ({ gestoppt: ' Die Hand ist gestoppt.', gesperrt: ' Der Aufpasser hat die Hand angehalten.' }[funk.hand] || '');
   $('heim').hidden = !an; $('vergessen').hidden = !info.heim;
   $('heimtext').textContent = { sucht: 'Die Hand sucht WLANs, das dauert ein paar Sekunden …', leer: 'Kein WLAN gefunden. Versuch es noch einmal.', versucht: 'Die Hand meldet sich an. Die Verbindung kann dabei kurz abreißen.', fehler: 'Das hat nicht geklappt. Stimmt das Passwort? Der ESP32 kann nur WLAN mit 2,4 GHz.', vergessen: 'Vergessen. Die Hand macht wieder ihr eigenes WLAN auf.' }[wlan] || (info.heim ? `Die Hand ist in „${info.heim}“ (Adresse ${info.ip}). Geh mit dem Handy in dasselbe WLAN, dann hast du auch wieder Internet.` : 'Ist die Hand in deinem normalen WLAN, musst du am Handy nichts mehr umstellen und hast weiter Internet.');
   if ($('heimform').netze !== funk.netze) { $('heimform').netze = funk.netze; $('ssid').replaceChildren(...[...new Set(funk.netze)].map(n => { const o = neu('option', '', n); o.value = n; return o; })); }

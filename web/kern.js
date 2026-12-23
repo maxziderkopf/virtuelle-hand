@@ -166,23 +166,27 @@ export class Hand {
 
   /** Geste: Daumen auf seinem Weg heraus -> Finger -> Daumen auf seinem Weg hinein -> (danach) letzter Finger dazu. */
   geste(ziel, warte = 0) {
-    const f = {}, d = {}, nach = ziel.danach || null;
+    const f = {}, d = {}; let nach = ziel.danach || null;
     for (const [k, w] of Object.entries(ziel)) if (k in this.bew) (DAUMEN.includes(k) ? d : f)[k] = this.begrenzt(k, w);
     const soll = this.phasen.length ? { ...this.ziel, ...Object.assign({}, ...this.phasen.map(p => p.ziel)) } : { ...this.q };
     const anders = (a, b, wo) => Object.entries(a).some(([k, w]) => wo(k) && Math.abs(w - b[k]) > 2);
     const finger = k => /^(?!D).*_[gvs]$/.test(k) || k === 'wo';
     const dz = Object.fromEntries(DAUMEN.map(k => [k, k in d ? d[k] : soll[k]]));
-    const daumenNeu = anders(dz, soll, () => true), drin = greift(soll), rein = greift(dz);
+    let halt = null;
+    if (!nach && greift(dz) && dz.D_sw > 25 && f.Zeige_g > 45 && (f.Zeige_v ?? soll.Zeige_v) > 50 && anders(dz, soll, () => true)) { nach = { Zeige_g: f.Zeige_g }; halt = { Zeige_g: 35, Zeige_v: 100 }; Object.assign(f, halt); }      // Daumen quer vor die Faust: der Zeigefinger schliesst immer erst zum Schluss
+    const daumenNeu = anders(dz, soll, () => true), drin = greift(soll) || !this.phasen.length && (!!this.gesperrt.D || FINGER.some(n => this.gesperrt[n]?.startsWith('D_'))), rein = greift(dz);
     const fingerNeu = anders({ ...f, ...(nach || {}) }, soll, finger);
     if (!daumenNeu && !fingerNeu) { this.phasen.push({ ziel: { ...f, ...(nach || {}) }, bis: 1, warte }); return; }
     if (drin) {
-      if (!this.vorher && soll.Zeige_g > 35) this.vorher = { Zeige_g: 35 };
+      const zu = soll.Zeige_g / 90 + soll.Zeige_v / 100;                                   // Daumen quer: seine Wege gelten fuer den Zeigefinger ganz offen oder halb zu (35 Grad, Spitze ganz)
+      if (soll.D_sw > 25 && zu > 0.15) this.vorher = zu > 0.9 ? { Zeige_g: 35, Zeige_v: 100 } : { Zeige_g: 0, Zeige_v: 0 };
+      else if (!this.vorher && soll.Zeige_g > 35) this.vorher = { Zeige_g: 35 };
       if (this.vorher) this.phasen.push({ ziel: this.vorher, bis: 0.97 });             // z. B. OK: erst den Zeigefinger vom Daumen nehmen
       this.phasen.push({ ziel: DAUMEN_WEG, bahn: true, bis: 0.99 });
     }
     this.vorher = nach ? Object.fromEntries(Object.keys(nach).map(k => [k, f[k]])) : null;
     if (rein) {
-      if (anders(f, soll, () => true)) this.phasen.push({ ziel: f, bis: 0.99, folgt: true });
+      if (anders(f, soll, () => true)) this.phasen.push({ ziel: f, bis: 0.99, folgt: true, halt });
       this.phasen.push({ ziel: dz, bahn: true, bis: 1, warte: nach ? 0 : warte });
       if (nach) this.phasen.push({ ziel: nach, bis: 1, warte });
     } else this.phasen.push({ ziel: { ...f, ...dz }, bis: 1, warte, folgt: true });
@@ -192,7 +196,7 @@ export class Hand {
     this.istLive = true;
     if (this.bahn) return;                                          // der Daumen faehrt gerade seinen Weg, die Finger warten
     if (this.phasen.length) {
-      if (art === this.liveArt) { for (const p of this.phasen) if (p.folgt) { Object.assign(p.ziel, finger); if (p.los) this.setzeStellung(finger); } return; }
+      if (art === this.liveArt) { for (const p of this.phasen) if (p.folgt) { Object.assign(p.ziel, finger, p.halt); if (p.los) this.setzeStellung(p.ziel); } return; }
       this.phasen = [];                                             // Haltung hat sich schon wieder geaendert: neu planen
     }
     const klemmt = FINGER.some(n => this.gesperrt[n]?.startsWith('D_')) || this.gesperrt.D;
@@ -227,7 +231,7 @@ export class Hand {
       this.phasen.splice(n, 1, { ziel: DAUMEN_WEG, bahn: true, bis: 0.99, nochmal: true }, ...(FINGER.some(k => this.gesperrt[k] && !this.gesperrt[k].startsWith('D_')) ? [{ ziel: SPREIZ, bis: 0.9, nochmal: true }, { ziel: { ...finger, ...SPREIZ }, bis: 0.99, nochmal: true }] : []), { ziel: finger, bis: 0.99, nochmal: true }, { ziel: daumen, bahn: true, bis: 1, warte: p.warte, nochmal: true });
       return;
     }
-    if (rest <= 1 - p.bis + 0.01 || (steht && p.zeit > 0.4)) p.ruhe += dt;
+    if (rest <= 1 - p.bis + 0.01 || (steht && p.zeit > 0.4 && !this.bahn)) p.ruhe += dt;
     if (p.ruhe > (p.warte || 0)) this.phasen.shift();
   }
 
@@ -246,24 +250,31 @@ export class Hand {
       if ((this.ziel[k] - neu[k]) * rest < 0) neu[k] = this.ziel[k];
       if (neu[k] !== this.q[k]) bewegt = true;
     }
-    if (this.bahn) {                                              // Daumen faehrt seinen gesuchten Weg gemeinsam ab
-      const B = this.bahn;
+    const B = this.bahn, vorT = B?.t;
+    if (B) {                                                      // Daumen faehrt seinen gesuchten Weg gemeinsam ab
       B.v = Math.min(this.tempo, B.v + dt * this.tempo / ANLAUF, 0.06 + Math.sqrt(2 * Math.max(0, B.T - B.t) * this.tempo / ANLAUF));
       B.t = Math.min(B.T, B.t + B.v * dt);
       let i = 0, t = B.t;
       while (i < B.dauer.length - 1 && t > B.dauer[i]) t -= B.dauer[i++];
       const u = B.dauer[i] > 0 ? Math.min(1, t / B.dauer[i]) : 1;
       DAUMEN.forEach((k, j) => { neu[k] = B.p[i][j] + (B.p[i + 1][j] - B.p[i][j]) * u; if (neu[k] !== this.q[k]) bewegt = true; });
-      if (B.t >= B.T) this.bahn = null;
     }
     this.gesperrt = {};
-    if (!bewegt) { for (const k of this.ids) this.v[k] = 0; return false; }
+    if (!bewegt) { for (const k of this.ids) this.v[k] = 0; if (B && B.t >= B.T) this.bahn = null; return !!this.bahn; }
     const alt = { ...this.q };
     for (const k of ['dreh', 'hgb', 'hgs']) this.q[k] = neu[k];                    // stossen nirgends an (geprueft)
     for (const gr of ['wo', ...FINGER, 'D']) {
       const ks = gr === 'wo' ? ['wo'] : gr === 'D' ? DAUMEN : [gr + '_s', gr + '_g', gr + '_v'];
       if (ks.every(k => neu[k] === this.q[k])) continue;
-      this._gruppe(gr, ks, neu);
+      this._gruppe(gr, ks, neu, gr === 'D' && B ? 0.08 : 0);
+    }
+    if (B) {
+      if (DAUMEN.every(k => this.q[k] === neu[k])) { B.klemmt = 0; if (B.t >= B.T) this.bahn = null; }
+      else {                                                      // ein Finger ist noch im Weg: auf dem Weg warten, nie hinterherspringen
+        for (const k of DAUMEN) this.q[k] = alt[k];
+        B.t = vorT; B.v = 0; B.klemmt = (B.klemmt || 0) + dt;
+        if (B.klemmt > 0.3) { this.bahn = null; if (B.nochmal < 2) { const n = this._bahn(B.ziel); if (this.bahnGefunden) { n.nochmal = B.nochmal + 1; this.bahn = n; } } }      // Finger steht dort fest: neuen Weg um ihn herum suchen
+      }
     }
     for (const k of this.ids) this.v[k] = (this.q[k] - alt[k]) / dt;
     return true;
@@ -272,11 +283,14 @@ export class Hand {
   // -------------------------------------------------------------- Weg-Suche fuer den Daumen (5 Bewegungen, Finger stehen still)
   _bahn(ziel) {
     const a = DAUMEN.map(k => this.q[k]), b = DAUMEN.map(k => ziel[k] ?? this.ziel[k]);
+    const echt = this.q, fast = { ...echt };                        // Finger sind schon fast am Ziel: den Weg fuer dort suchen, wo sie gleich stehen
+    for (const n of FINGER) for (const k of [n + '_g', n + '_v', n + '_s']) if (Math.abs(this.ziel[k] - echt[k]) < 0.05 * (this.bew[k].bis - this.bew[k].von)) fast[k] = this.ziel[k];
+    if (this.waechter && this.engste(fast, null).d >= 0) this.q = fast;
     const weg = this.waechter ? this.sucheWeg(a, b, 2500, 12345, 80, 120) : [a, b];
-    this.bahnGefunden = !!weg;
-    const p = weg || [a, b], v = DAUMEN.map(k => MOTOR_TEMPO / Math.max(0.25, this.grad_je[k]));
+    this.q = echt; this.bahnGefunden = !!weg;
+    const p = weg ? [a, ...weg.slice(1, -1), b] : [a, b], v = DAUMEN.map(k => MOTOR_TEMPO / Math.max(0.25, this.grad_je[k]));
     const dauer = p.slice(1).map((x, i) => Math.max(...x.map((w, j) => Math.abs(w - p[i][j]) / v[j])));
-    return { p, dauer, T: dauer.reduce((x, y) => x + y, 0), t: 0, v: 0 };
+    return { p, dauer, T: dauer.reduce((x, y) => x + y, 0), t: 0, v: 0, ziel, nochmal: 0 };
   }
   _daumenFrei(x, luft) {
     const q = { ...this.q };
@@ -287,6 +301,12 @@ export class Hand {
     const n = Math.ceil(Math.max(...a.map((w, j) => Math.abs(b[j] - w))) / 1.5) || 1;
     for (const teil of [4, 1]) for (let i = teil; i <= n; i += teil) if ((teil === 4 || i % 4) && !this._daumenFrei(a.map((w, j) => w + (b[j] - w) * i / n), luft)) return false;
     return true;
+  }
+  /** Fertige Wege gelten oft auch bei etwas anderen Fingern. Man darf mittendrin einsteigen. frei(w) prueft mit den Fingern von jetzt. */
+  _bekannt(a, b, frei) {
+    const weit = (x, y) => Math.max(...x.map((w, j) => Math.abs(w - y[j]))), L = [];
+    for (const { p } of FERTIGE_WEGE) for (const w of [p, [...p].reverse()]) if (weit(w.at(-1), b) < 6) for (let i = 0; i < w.length - 1; i++) L.push([weit(a, w[i]), [a, ...w.slice(i ? i : weit(a, w[0]) < 6 ? 1 : 0, -1), b]]);
+    return L.sort((x, y) => x[0] - y[0]).slice(0, 16).find(x => frei(x[1]))?.[1] || null;
   }
   _schluessel(a, b) { return [a, b, FINGER.map(n => [this.q[n + '_g'], this.q[n + '_v'], this.q[n + '_s']])].flat(2).map(w => Math.round(w / 5)).join(); }
   /** Zwei Such-Baeume wachsen aufeinander zu, danach wird der Weg gekuerzt. Gibt Stuetzpunkte oder null. */
@@ -300,14 +320,17 @@ export class Hand {
   sucheWeg(a, b, versuche = 900, start = 12345, kuerzen = 80, ms = 1e9) {
     const t0 = performance.now();
     const schl = this._schluessel(a, b);
-    if (this.wege.has(schl)) return this.wege.get(schl);
+    const alt = this.wege.get(schl), frei = (w, l = 0) => w.every((x, i) => !i || this._strecke(w[i - 1], x, l));
+    if (alt && frei([a, ...alt.slice(1, -1), b])) return alt;
     const ende = this.engste({ ...this.q, ...Object.fromEntries(DAUMEN.map((k, j) => [k, b[j]])) }, NUR_DAUMEN).d;
     const luft = Math.min(0.4, ende - 0.05, this.engste(this.q, NUR_DAUMEN).d - 0.05);
     let weg = null;
     if (ende >= 0) {
-      if (this._strecke(a, b, luft)) weg = [a, b];
-      else {
+      const um = DAUMEN.map(k => DAUMEN_WEG[k]), stueck = (x, y) => this._strecke(x, y, luft) ? [x, y] : this._bekannt(x, y, w => frei(w, Math.min(0, luft)));
+      weg = stueck(a, b);
+      if (!weg) {
         let r = start; const zufall = () => { r = (r + 0x6D2B79F5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        const x = stueck(a, um), y = x && stueck(um, b); if (y) weg = [...x, ...y.slice(1)];                               // erst ueber die Haltung "Daumen weg" probieren, von dort sind gute Wege bekannt
         const gr = DAUMEN.map(k => [this.bew[k].von, this.bew[k].bis - this.bew[k].von]);
         const T = [[{ x: a, v: null }], [{ x: b, v: null }]], weit = (x, y) => Math.hypot(...x.map((w, j) => (w - y[j]) / gr[j][1]));
         const wachse = (t, ziel) => {                              // vom naechsten Knoten Richtung Ziel, so weit es frei ist
@@ -332,13 +355,14 @@ export class Hand {
     return weg;
   }
 
-  _gruppe(gr, ks, neu) {
+  /** streift: um so viel mm darf der geplante Daumenweg die eingerechnete Luft (0,25 mm) unterschreiten. */
+  _gruppe(gr, ks, neu, streift = 0) {
     const probe = { ...this.q };
     for (const k of ks) probe[k] = neu[k];
     if (!this.waechter) { this.q = probe; return; }
     const S = new Set(gr === 'wo' ? ['klappe', 'Ring', 'Klein'] : [gr]);
     const e = this.engste(probe, S);
-    if (e.d >= 0) { this.q = probe; return; }
+    if (e.d >= -streift) { this.q = probe; return; }
     const vorher = this.engste(this.q, S).d;
     if (e.d >= vorher - 1e-4) { this.q = probe; return; }                          // wird nicht enger: Heraus-Bewegung erlaubt
     const p = e.paar, wer = p.ga === gr || S.has(p.ga) ? p.b : p.a;

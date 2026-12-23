@@ -1,5 +1,5 @@
 // Roboterhand: verbindet die App "Virtuelle Hand" ueber WLAN mit dem ESP32.
-// Stand: noch OHNE Motoren. Der ESP32 rechnet mit und meldet zurueck, wohin er die Hand bewegen wuerde.
+// Findet er die Motor-Platinen, bewegt er die 24 Motoren. Ohne Platinen rechnet er nur mit und meldet, wohin er die Hand bewegen wuerde.
 //
 // Arduino IDE: Board "ESP32 Wrover Module" (Freenove ESP32-WROVER) oder "ESP32 Dev Module", dann Hochladen.
 // Danach macht der ESP32 ein eigenes WLAN auf. Name und Passwort stehen hier:
@@ -12,12 +12,16 @@
 #include <ESPmDNS.h>
 #include <Preferences.h>
 #include <esp_http_server.h>
+#include <esp_task_wdt.h>
 #include <mutex>
 #include "logik.h"
+#include "motoren.h"
 static_assert(sizeof(WLAN_PASSWORT) > 8, "Das WLAN-Passwort braucht mindestens 8 Zeichen");
 
 static HandLogik hand;
-static std::mutex sperre;                // hand und die Wuensche unten werden von zwei Aufgaben benutzt
+static Pruefer pruefer;
+static Motoren motoren;
+static std::mutex sperre;                // hand und die Wuensche unten werden von mehreren Aufgaben benutzt
 static httpd_handle_t server = nullptr;
 static volatile int kunde = -1;          // Verbindung der App, -1 = keine
 static Preferences speicher;
@@ -44,7 +48,7 @@ static void sende(const char* s) {
 static void vorstellung(char* b, size_t gross) {
   char n[80] = "\"\""; String ip;
   if (WiFi.status() == WL_CONNECTED) { jsonText(n, sizeof n, WiFi.SSID().c_str()); ip = WiFi.localIP().toString(); }
-  snprintf(b, gross, "{\"geraet\":\"roboterhand\",\"fassung\":1,\"anzahl\":%d,\"motoren\":0,\"heim\":%s,\"ip\":\"%s\"}", ANZAHL, n, ip.c_str());
+  snprintf(b, gross, "{\"geraet\":\"roboterhand\",\"fassung\":2,\"anzahl\":%d,\"motoren\":%d,\"heim\":%s,\"ip\":\"%s\"}", ANZAHL, ((hand.platinen & 1) + (hand.platinen >> 1)) * 12, n, ip.c_str());
 }
 
 // ------------------------------------------------------------------ Server
@@ -77,6 +81,7 @@ static esp_err_t kanal(httpd_req_t* r) {
   text[f.len] = 0;
   if (fd != kunde || f.type != HTTPD_WS_TYPE_TEXT) return ESP_OK;
   std::lock_guard<std::mutex> g(sperre);
+  if (!strcmp(text, "G")) { static char k[900]; if (hand.kalText(k, sizeof k) > 0) sende(k); return ESP_OK; }
   if (!strcmp(text, "N")) willSuchen = true;
   else if (!strcmp(text, "V")) willVergessen = true;
   else if (text[0] == 'W') { if (zerlegeWlan(text, neuName, neuPass)) willHeim = true; }
@@ -84,7 +89,7 @@ static esp_err_t kanal(httpd_req_t* r) {
   return ESP_OK;
 }
 static void zu(httpd_handle_t, int fd) {
-  if (fd == kunde) { kunde = -1; std::lock_guard<std::mutex> g(sperre); hand.getrennt(); }
+  if (fd == kunde) { kunde = -1; std::lock_guard<std::mutex> g(sperre); hand.getrennt(millis()); }
   close(fd);
 }
 static void starteServer() {
@@ -131,24 +136,52 @@ static void wlanPflege(uint32_t t) {
   if (heimSeit && t - heimSeit > 120000 && WiFi.softAPgetStationNum() == 0) eigenesWlan(false);      // im Heim-WLAN braucht es das eigene nicht mehr
 }
 
+// ------------------------------------------------------------------ Bewegen und Aufpassen, jedes in seiner eigenen Aufgabe
+static void bewegen(void*) {                                  // alle 10 ms, geht vor. Bleibt sie haengen, startet der ESP32 nach 5 s neu und die Motoren sind aus
+  esp_task_wdt_add(NULL); TickType_t wann = xTaskGetTickCount(); uint32_t vorher = millis(); uint16_t us[MOTOREN];
+  for (;;) {
+    vTaskDelayUntil(&wann, pdMS_TO_TICKS(10)); esp_task_wdt_reset(); const uint32_t t = millis(); bool aus = true;
+    { std::lock_guard<std::mutex> g(sperre); hand.setzePlatinen(motoren.da, t); hand.schritt((t - vorher) / 1000.0f, t); hand.impulse(us); vorher = t; }
+    for (uint16_t u : us) aus &= u == 0;
+    motoren.stelle(us); if (aus) motoren.suche(t);
+  }
+}
+static void pruefen(void*) {                                  // auf dem anderen Kern: rechnet jede neue Stellung durch, bevor sie gefahren wird
+  uint32_t laengste = 0;
+  for (;;) {
+    const uint32_t a = micros(); const bool da = pruefer.schritt(hand, sperre, millis()); const uint32_t d = micros() - a;
+    if (da && d > laengste + laengste / 5) { laengste = d; Serial.printf("Laengste Pruefung bisher: %.1f ms\n", d / 1000.0f); }
+    vTaskDelay(da ? 1 : 5);
+  }
+}
+/** Einstellungen und letzte Stellung merken, wenn die Hand ruht. */
+static void merken(uint32_t t) {
+  static int16_t alt[ANZAHL]; static uint32_t zuletzt = 0; static bool erste = true; static Kal kal[MOTOREN]; int16_t z[ANZAHL]; bool kalNeu = false, ruht;
+  if (!erste && t - zuletzt < 1000) return;
+  zuletzt = t;
+  { std::lock_guard<std::mutex> g(sperre); ruht = hand.steht(t); for (int i = 0; i < ANZAHL; i++) z[i] = lroundf(hand.ist[i] * 10); if (hand.kalNeu) { kalNeu = true; hand.kalNeu = false; memcpy(kal, hand.kal, sizeof kal); } }
+  if (kalNeu) speicher.putBytes("kal", kal, sizeof kal);
+  if (erste) { erste = false; memcpy(alt, z, sizeof alt); } else if (ruht && memcmp(alt, z, sizeof z)) { memcpy(alt, z, sizeof alt); speicher.putBytes("steht", z, sizeof z); }
+}
+
 // ------------------------------------------------------------------ Start und Takt
 void setup() {
-  Serial.begin(115200); pinMode(LAMPE, OUTPUT);
+  motoren.anfang(); Serial.begin(115200); pinMode(LAMPE, OUTPUT);
   speicher.begin("hand"); speicher.getString("name", heimName, sizeof heimName); speicher.getString("pass", heimPass, sizeof heimPass);
+  int16_t z[ANZAHL]; if (speicher.getBytesLength("steht") == sizeof z && speicher.getBytes("steht", z, sizeof z) == sizeof z) hand.merke(z);
+  if (speicher.getBytesLength("kal") == sizeof hand.kal) speicher.getBytes("kal", hand.kal, sizeof hand.kal);
+  xTaskCreatePinnedToCore(bewegen, "bewegen", 6144, nullptr, 5, nullptr, 1); xTaskCreatePinnedToCore(pruefen, "pruefen", 6144, nullptr, 1, nullptr, 0);
   WiFi.persistent(false); WiFi.setAutoReconnect(false); WiFi.setHostname("roboterhand"); WiFi.mode(WIFI_AP_STA); WiFi.setSleep(false);
   eigenesWlan(true);
   if (MDNS.begin("roboterhand")) MDNS.addService("http", "tcp", 80);
   starteServer();
 }
 void loop() {
-  static uint32_t vorher = millis(), gemeldet = 0; const uint32_t t = millis();
-  char b[260]; int n = 0;
-  {
-    std::lock_guard<std::mutex> g(sperre); hand.schritt((t - vorher) / 1000.0f, t); vorher = t;
-    if (kunde >= 0 && t - gemeldet >= 100) { gemeldet = t; n = hand.meldung(b, sizeof b, WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0); }
-  }
+  static uint32_t gemeldet = 0; static int platten = 0; const uint32_t t = millis(); char b[320]; int n = 0;
+  if (kunde >= 0 && t - gemeldet >= 100) { gemeldet = t; const int e = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0; std::lock_guard<std::mutex> g(sperre); n = hand.meldung(b, sizeof b, e); }
   if (n > 0) sende(b);
-  wlanPflege(t);
+  if (platten != hand.platinen) { platten = hand.platinen; Serial.printf("Motor-Platinen: %s%s\n", platten & 1 ? "A " : "", platten & 2 ? "B" : platten ? "" : "keine"); vorstellung(b, sizeof b); sende(b); }
+  merken(t); wlanPflege(t);
   digitalWrite(LAMPE, kunde >= 0 || t % 1000 < 120);
   delay(5);
 }

@@ -1,0 +1,36 @@
+// Vergleicht die Rechnung des ESP32 (esp32/roboterhand, uebersetzt als test_logik) mit der App.   LOGIK=<test_logik.exe> node test_esp.mjs vergleich | fahrt <teil 0..3> | ketten <0..> | kamera <rechts|links>
+import fs from 'node:fs'; import { spawnSync } from 'node:child_process';
+import { Hand, GESTEN, FOLGEN, zahl, befehl } from './web/kern.js'; import { uebersetze, Glatt, Ruhig } from './web/kamera.js'; import { eckpunkte } from './web/funk.js';
+const d = JSON.parse(fs.readFileSync('web/hand_daten.json', 'utf8')), b = fs.readFileSync('web/hand_netze.bin'), puffer = b.buffer.slice(b.byteOffset, b.byteOffset + b.length), [, , was, teil] = process.argv;
+const lauf = (art, zeilen) => { const r = spawnSync(process.env.LOGIK, [art], { input: zeilen.join('\n') + '\n', maxBuffer: 1e8 }); process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exitCode = r.status; console.log(r.status ? 'FEHLER' : 'ALLES OK'); };
+const Z = { ...Object.fromEntries(Object.entries(GESTEN).map(([k, g]) => [k, g.ziel])), z1: zahl(1), z2: zahl(2), z3: zahl(3), z4: zahl(4) }, N = Object.keys(Z), h = new Hand(d, puffer);
+if (was === 'vergleich') {
+  let r = 4711; const zf = () => (r = (r * 16807) % 2147483647) / 2147483647, L = [], dazu = q => L.push([...h.ids.map(i => q[i].toFixed(3)), ...h.motorWinkel(q).map(x => x.toFixed(3)), h.engste(q, null).d.toFixed(4)].join(' '));
+  const runde = q => Object.fromEntries(h.ids.map(i => [i, +q[i].toFixed(3)]));
+  for (let i = 0; i < 1500; i++) dazu(runde(Object.fromEntries(h.ids.map(k => [k, h.bew[k].von + zf() * (h.bew[k].bis - h.bew[k].von)]))));
+  for (const a of N) { h.neueGeste(Z[a]); for (let i = 0; i < 600; i++) { h.schritt(1 / 60); if (i % 5 === 0) dazu(runde(h.q)); } }
+  lauf('vergleich', L);
+} else {
+  const L = ['0 +', '0 L']; let t = 0, nr = 0, k = 0, P = [], wann = -1e9, war = h.ids.map(() => 0), vor = war; const liste = () => h.ids.map(i => h.q[i]);
+  const takt = () => {                                                       // wie App und funk.js zusammen; Funk: 0-40 ms Verspaetung
+    h.schritt(1 / 60); t += 1000 / 60; const q = liste(); if (q.some((x, i) => x !== vor[i])) { P.push({ ms: 1000 / 60, q }); vor = q; } if (t - wann < 49 || (!P.length && t - wann < 300)) return;
+    const s = Math.round(t + (++k * 37 % 40)); for (const p of P.length ? eckpunkte(war, P) : [{ ms: 50, q }]) L.push(`${s} Q ${++nr} ${p.ms} ${p.q.map(x => Math.round(x * 10)).join(' ')}`); if (P.length) war = P.at(-1).q; P = []; wann = t;
+  };
+  h.setzeStellung(Object.fromEntries(h.ids.map(i => [i, 0])), true);                          // wie beim Verbinden: die App uebernimmt die Stellung des ESP32
+  const pruefe = () => { for (let i = 0; i < 40 || P.length && i < 300; i++) takt();                 // bis alles geschickt ist
+    L.push(`${Math.round(t) + 600} =`, h.ids.map(i => (Math.round(h.q[i] * 10) / 10).toFixed(1)).join(' ')); t += 610; };
+  if (was === 'ketten') {                                                        // zufaellige Befehle, viele mitten in der Bewegung abgebrochen
+    let r = 77 + teil * 991; const zf = k => { r = (r * 16807) % 2147483647; return r % k; }, S = ['Zeigefinger beugen', 'Zeigefinger strecken', 'kleiner Finger strecken', 'Mittelfinger strecken', 'Daumen beugen', 'Daumen strecken', 'Ringfinger beugen'];
+    for (let n = 0; n < 90; n++) { h.tempo = [0.4, 0.6, 1][zf(3)]; h.neueGeste(zf(3) ? Z[N[zf(N.length)]] : befehl(S[zf(S.length)]).ziel); const kurz = zf(2) ? 5 + zf(50) : 400; for (let i = 0; i < kurz; i++) { takt(); if (kurz === 400 && i > 30 && !h.phasen.length) break; } if (kurz === 400) pruefe(); }
+  } else if (was === 'kamera') {                                                 // Film einer Menschenhand
+    const P = JSON.parse(fs.readFileSync(`test_punkte_${teil}.json`)), g = new Glatt(), ru = new Ruhig(), dt = 1 / P.fps; h.tempo = 1; let naechstes = 0;
+    P.bilder.forEach((p, i) => { if (p) { const u = uebersetze(p, teil === 'rechts', d.daumen_posen, ru.art); if (ru.nimm(u.art, dt)) h.live(g.nimm({ ...u.finger, ...u.arm }, dt), u.daumen, u.art); } while (naechstes < (i + 1) * dt) { takt(); naechstes += 1 / 60; } });
+    h.live = () => {}; pruefe();
+  }
+  const plan = []; if (was === 'fahrt') N.forEach((a, i) => { if (i % 4 === +teil) for (const c of N) if (a !== c) plan.push(Z[a], Z[c]); });
+  if (was === 'fahrt' && +teil === 0) for (const f of Object.values(FOLGEN)) plan.push(...f.liste(0.4).map(([z]) => z)); h.tempo = [0.7, 1, 0.7, 0.4][+teil];                             // danach nur noch fuer fahrt
+ 
+  for (const z of plan) { h.neueGeste(z); for (let i = 0; i < 900; i++) { takt(); if (i > 30 && !h.phasen.length) break; } for (let i = 0; i < 40; i++) takt(); L.push(`${Math.round(t) + 140} =`, h.ids.map(i => (Math.round(h.q[i] * 10) / 10).toFixed(1)).join(' ')); t += 150; }
+  const z = []; for (let i = 0; i < L.length; i++) { if (/ =$/.test(L[i])) { z.push([+L[i].split(' ')[0], L[i] + '\n' + L[++i]]); } else z.push([+L[i].split(' ')[0], L[i]]); }
+  lauf('fahrt', z.map((x, i) => [x[0], i, x[1]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]));
+}

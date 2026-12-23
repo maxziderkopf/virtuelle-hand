@@ -3,6 +3,7 @@
 //   node test_browser.mjs mensch <ordner> [links]   Film einer weichen Menschenhand (test_menschenhand.html)
 //   node test_browser.mjs punkte <ordner> <aus.json>    die 21 Punkte je Bild mit dem echten Paket erkennen (Vorlage fuer test_kamera.mjs)
 //   SEITE=<ordner> davor: ausgeliefert wie auf GitHub Pages, ueber die Startseite
+//   ADRESSE=https://... davor: die echte Webseite pruefen (muss mit / enden)
 //   STRENG=1 davor: mit den strengen Regeln einer Claude-Seite (nur eigene Dateien, kein eval)
 //   node test_browser.mjs fehler                 Kamera verboten / keine da / abgebrochen / ohne Grafikchip
 //   node test_browser.mjs kamera <hand.mjpeg> <bild.png>   Seite oeffnen, Kamera starten, mitschreiben
@@ -12,7 +13,7 @@ const HIER = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(?=[A-Z]
 const CHROME = process.env.CHROME || path.join(HIER, '../../../Remotion/mein-video/node_modules/.remotion/chrome-headless-shell/win64/chrome-headless-shell-win64/chrome-headless-shell.exe');
 const ART = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm' }, [, , was, ziel, png] = process.argv;
 const server = http.createServer((q, a) => { const p = process.env.SEITE ? path.join(process.env.SEITE, q.url.split('?')[0].replace(/^\/virtuelle-hand/, '').replace(/\/$/, '/index.html')) : q.url.startsWith('/film/') ? path.join(ziel, q.url.slice(6)) : q.url.startsWith('/test_') ? q.url.slice(1) : path.join('web', q.url === '/' || q.url.startsWith('/?') ? 'index.html' : decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(p)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'Content-Type': ART[path.extname(p)] || 'application/octet-stream', ...(process.env.STRENG && { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; media-src data: blob:; connect-src 'self'; worker-src 'self' blob:" }) }); fs.createReadStream(p).pipe(a); });
-await new Promise(r => server.listen(0, '127.0.0.1', r)); const URL0 = `http://localhost:${server.address().port}/` + (process.env.SEITE ? 'virtuelle-hand/' : '');
+await new Promise(r => server.listen(0, '127.0.0.1', r)); const URL0 = process.env.ADRESSE || `http://localhost:${server.address().port}/` + (process.env.SEITE ? 'virtuelle-hand/' : '');
 const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'handtest-'));
 const c = spawn(CHROME, ['--remote-debugging-port=0', '--user-data-dir=' + profil, '--no-first-run', '--hide-scrollbars', '--ignore-gpu-blocklist', '--enable-gpu', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(was === 'kamera' ? ['--use-file-for-fake-video-capture=' + ziel] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const ws0 = await new Promise((r, x) => { let t = ''; c.stderr.on('data', d => { t += d; const m = t.match(/ws:\/\/\S+/); if (m) r(m[0]); }); setTimeout(() => x(new Error('Chrome startet nicht ' + t)), 15000); });

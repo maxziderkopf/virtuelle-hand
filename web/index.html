@@ -5,7 +5,10 @@
 <title>Virtuelle Hand</title>
 <meta name="claude:search" content="Eine steuerbare 3D-Roboterhand mit 24 kleinen Motoren zum Ausprobieren im Browser. Gesten per Knopf, jedes Gelenk per Regler, dazu Kamera und Sprache; ein Aufpasser verhindert, dass Finger und Daumen zusammenstoßen. Große 3D-Bühne in Petrol mit korallrotem Stopp-Knopf, deutsch. Auch: Roboterhand-Simulator, bionische Hand, animatronische Hand.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<meta name="theme-color" content="#0f4c5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bilder/symbol-192.png"><link rel="apple-touch-icon" href="bilder/symbol-192.png">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b2a32);--ink:light-dark(#0d2b33,#eaf6f7);--leise:light-dark(#4b6870,#a5c4ca);--feld:light-dark(#dceef0,#164550);--feld2:light-dark(#c3e2e6,#1f5966);--petrol:#0f4c5c;--koralle:#ff5a36;--aktiv:light-dark(#0f4c5c,#7fd6e2);--aufaktiv:light-dark(#ffffff,#07272f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -19,7 +22,8 @@ button{border:0;cursor:pointer;min-height:44px;touch-action:manipulation;-webkit
 canvas#bild{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #lage{position:absolute;left:16px;top:12px;max-width:56%;pointer-events:none;text-shadow:0 1px 10px #06303b}
 h1{margin:0;font-weight:800;font-size:clamp(26px,7vw,46px);line-height:1.05;letter-spacing:-.01em}
-#sagt{position:absolute;left:12px;bottom:12px;max-width:min(340px,calc(100% - 120px));margin:0;padding:8px 14px;border-radius:14px;background:#06303be0;color:#fff;font-size:15px;line-height:1.3;pointer-events:none}#sagt:empty{display:none}
+#funk{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px 0 14px;font-weight:600;font-size:15px}#funk i{width:11px;height:11px;border-radius:50%;background:#9fb9bf;flex:none}#funk[data-z=an] i{background:#6fe08a}#funk[data-z=sucht] i,#funk[data-z=weg] i{background:#ffc04d}#funk[aria-pressed=true]{background:#fff;color:#0f4c5c}
+#sagt{position:absolute;left:12px;bottom:66px;max-width:min(340px,calc(100% - 120px));margin:0;padding:8px 14px;border-radius:14px;background:#06303be0;color:#fff;font-size:15px;line-height:1.3;pointer-events:none}#sagt:empty{display:none}
 #blick{position:absolute;right:12px;top:12px;display:grid;gap:8px;justify-items:end}
 #blick button{background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px;font-weight:600;font-size:15px}
 #blick button[aria-pressed=true]{background:#fff;color:#0f4c5c}
@@ -58,8 +62,11 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .motor{display:grid;grid-template-columns:34px minmax(0,1fr) 52px;gap:4px 10px;align-items:center;width:100%;text-align:left;background:none;padding:8px 6px;border-radius:12px;border-bottom:1px solid var(--feld)}
 .motor b:first-child{font-size:18px}.motor output{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}.motor i{grid-column:2/4;height:8px;border-radius:4px;background:var(--feld2);overflow:hidden}.motor i::after{content:"";display:block;height:100%;width:100%;background:var(--aktiv);transform-origin:0 0;transform:scaleX(var(--w,0))}
 .motor small{color:var(--leise);font-size:13px;grid-column:2/4}.motor.an{color:var(--aufaktiv)}.motor.an small{color:inherit}.motor.an i::after{background:var(--koralle)}
+ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}select{width:100%;font:inherit;color:inherit;min-height:48px;border:2px solid var(--feld2);border-radius:14px;background:var(--bg);padding:0 14px}#heimform{display:grid}
+.einladung{display:flex;align-items:center;gap:12px;background:var(--feld);border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:16px;font-weight:600}.einladung span{flex:1;line-height:1.25}
+#heim h2{margin-top:24px}#vorrat{margin-top:12px}details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 @media(max-width:340px){.gesten{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:820px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px}#buehne{grid-row:1/3}nav{grid-column:2}main{grid-column:2}#lage{left:28px;top:24px}#sagt{left:28px;bottom:28px}#stopp{right:24px;bottom:24px;width:104px;height:104px;font-size:21px}#blick{right:24px;top:24px}}
+@media(min-width:820px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px}#buehne{grid-row:1/3}nav{grid-column:2}main{grid-column:2}#lage{left:28px;top:24px}#sagt{left:28px;bottom:82px}#funk{left:28px;bottom:28px}#stopp{right:24px;bottom:24px;width:104px;height:104px;font-size:21px}#blick{right:24px;top:24px}}
 @media(max-height:480px) and (min-width:600px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#buehne{grid-row:1/3}nav,main{grid-column:2}}
 </style>
 </head>
@@ -68,6 +75,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
   <canvas id="bild" aria-label="3D-Bild der Roboterhand, mit dem Finger drehen"></canvas>
   <div id="lage"><h1 id="titel">Offen</h1></div>
   <p id="sagt" role="status"></p>
+  <button id="funk" type="button" data-z="aus" aria-pressed="false"><i></i><span id="funkkurz">Hand verbinden</span></button>
   <div id="blick"><button id="seite" type="button">Innenseite</button><button id="ganz" type="button" aria-pressed="false">Ganzer Arm</button><button id="technik" type="button" aria-pressed="false">Technik</button></div>
   <button id="stopp" type="button">Stopp</button>
   <div id="laden"><span id="ladetext">Die Hand wird geladen</span><div><i id="ladebalken"></i></div></div>
@@ -77,6 +85,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 </nav>
 <main>
   <section id="gesten">
+    <div class="einladung" id="einladung" hidden><span>Als App auf dein Handy</span><button class="haupt" id="einbauen" type="button">Installieren</button></div>
     <div class="gesten" id="feste"></div>
     <h2>Zahlen</h2><div class="zahlen" id="zahlen"></div>
     <h2>Abläufe</h2><div class="zwei" id="folgen"></div>
@@ -101,6 +110,28 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
     <ul id="verlauf"></ul>
   </section>
   <section id="motoren" hidden><p class="leise">Tippe einen Motor an, dann leuchtet er im Arm auf. Der Balken zeigt seinen Winkel von 0 bis 180°.</p><div id="motorliste"></div></section>
+  <section id="verbinden" hidden>
+    <h2>Echte Hand</h2>
+    <p id="funktext" role="status"></p>
+    <button class="haupt" id="funkan" type="button">Verbinden</button>
+    <ol id="funkhilfe">
+      <li>Schalte den ESP32 ein. Seine kleine Lampe blinkt.</li>
+      <li>Öffne die WLAN-Einstellungen vom Handy und wähle „Roboterhand“. Das Passwort ist „roboterhand“, wenn du es nicht geändert hast.</li>
+      <li>Fragt das Handy, ob es ohne Internet verbunden bleiben soll, sag Ja.</li>
+      <li>Tippe hier auf „Verbinden“ und erlaube den Zugriff auf Geräte im lokalen Netzwerk.</li>
+    </ol>
+    <div id="heim" hidden>
+      <h2>Ins Heim-WLAN</h2>
+      <p class="leise" id="heimtext"></p>
+      <button class="knopf" id="netzesuchen" type="button">WLANs suchen</button> <button class="knopf" id="vergessen" type="button" hidden>Heim-WLAN vergessen</button>
+      <form id="heimform" hidden><select id="ssid" aria-label="WLAN"></select><input id="wpass" type="password" autocomplete="off" maxlength="63" placeholder="Passwort von diesem WLAN" aria-label="WLAN-Passwort"><button class="haupt">Hand dort anmelden</button></form>
+    </div>
+    <details id="selbst"><summary>Adresse selbst eingeben</summary><form id="adressform"><input id="adresse" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="zum Beispiel 192.168.178.40" aria-label="Adresse der Hand"><button class="haupt">Verbinden</button></form></details>
+    <h2>App</h2>
+    <p id="apptext"></p>
+    <button class="haupt" id="einbauen2" type="button" hidden>Als App installieren</button>
+    <p class="leise" id="vorrat"></p>
+  </section>
 </main>
 <script type="module" src="./app.js"></script>
 </body>

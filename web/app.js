@@ -2,6 +2,8 @@
 import { Hand, GESTEN, FOLGEN, FINGER_NAME, befehl, zahl } from './kern.js';
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
+import { Funk, erlaubnis, sauber } from './funk.js';
+const FASSUNG = 2;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -32,11 +34,11 @@ function markiere(id) { aktiv = id; for (const b of alleKinder(document, '[data-
 
 function starte(b) {
   if (b.art === 'stopp') return stopp();
-  kameraAus();
+  kameraAus(); funk.los();
   if (b.art === 'folge') hand.folge(b.liste()); else hand.neueGeste(b.ziel);
   markiere(b.id); sagt(b.name);
 }
-function stopp() { kameraAus(); hand.stopp(); markiere(''); sagt('Gestoppt', 'Alle Motoren halten ihre Stellung.'); zeigeRegler(); }
+function stopp() { kameraAus(); funk.stopp(); hand.stopp(); markiere(''); sagt('Gestoppt', funk.an ? 'Die echte Hand hält auch an.' : 'Alle Motoren halten ihre Stellung.'); zeigeRegler(); }
 $('stopp').onclick = stopp;
 
 // ---------------------------------------------------------------- Reiter
@@ -45,7 +47,7 @@ function zeige(t) {
   for (const s of alleKinder(document, 'main section')) s.hidden = s.id !== t;
   document.querySelector('main').scrollTop = 0; merk.setz('tab', t);
   if (t === 'regler') zeigeRegler(); if (t === 'motoren') motorWerte();
-  if (t !== 'motoren') bild.zeigeMotor(0);
+  if (t !== 'motoren') bild.zeigeMotor(0); $('funk').setAttribute('aria-pressed', t === 'verbinden');
 }
 for (const b of alleKinder(document, '[data-tab]')) b.onclick = () => zeige(b.dataset.tab);
 
@@ -83,7 +85,7 @@ function zeigeRegler(bauen) {
       const b = hand.bew[id], w = neu('div', 'regler'), l = neu('label'), o = neu('output'), e = neu('input'), s = neu('small');
       Object.assign(e, { type: 'range', id: 'r_' + id, min: b.von, max: b.bis, step: 1 }); l.htmlFor = e.id;
       l.append(neu('span', '', KURZ[id] || KURZ[id.slice(-2)]), o); w.append(l, e, s);
-      e.oninput = () => { kameraAus(); hand.wunsch({ [id]: +e.value }); markiere(''); sagt('Von Hand'); werte(id); };
+      e.oninput = () => { kameraAus(); funk.los(); hand.wunsch({ [id]: +e.value }); markiere(''); sagt('Von Hand'); werte(id); };
       schieber[id] = { e, o, s }; return w;
     }));
   }
@@ -94,7 +96,7 @@ function werte(id) {
   const t = soll + (hand.bew[id].einheit === '%' ? ' %' : '°'); if (o.textContent !== t) o.textContent = t;
   const steht = Math.abs(ist - soll) > 2 && Math.abs(hand.v[id]) < 1, x = steht ? 'Hält bei ' + ist + (hand.bew[id].einheit === '%' ? ' %' : '°') + ' an' : ''; if (s.textContent !== x) s.textContent = x;
 }
-$('null').onclick = () => { kameraAus(); hand.wunsch(Object.fromEntries(idsVon(gruppe).map(i => [i, 0]))); markiere(''); sagt('Von Hand'); zeigeRegler(); };
+$('null').onclick = () => { kameraAus(); funk.los(); hand.wunsch(Object.fromEntries(idsVon(gruppe).map(i => [i, 0]))); markiere(''); sagt('Von Hand'); zeigeRegler(); };
 
 // ---------------------------------------------------------------- Motoren
 let gewaehlt = 0;
@@ -148,7 +150,7 @@ $('kamstart').onclick = async () => {
     await ladeErkenner(n => ich === wunsch && kamText(n === null ? 'Die Erkennung startet. Beim ersten Mal dauert das etwas.' : `Die Hand-Erkennung wird geladen: ${n} %`));
     if (ich !== wunsch) throw { name: 'Abbruch' };
     kamera = { strom, glatt: new Glatt(), ruhig: new Ruhig(), zuletzt: 0, da: null, bilder: 0, tempo: hand.tempo }; hand.tempo = 1;                  // beim Nachmachen volles Tempo
-    knopfText('Kamera ausschalten'); kamText(KAMTEXT); markiere(''); sagt('Kamera', 'Zeig deine Hand.'); kameraBild();
+    funk.los(); knopfText('Kamera ausschalten'); kamText(KAMTEXT); markiere(''); sagt('Kamera', 'Zeig deine Hand.'); kameraBild();
   } catch (e) {
     strom?.getTracks().forEach(t => t.stop()); if (ich !== wunsch) return; $('video').hidden = true; knopfText('Kamera starten');
     kamText(e.name === 'NotAllowedError' ? self.claude ? 'Die Kamera ist hier nicht erlaubt. Hast du sie gerade freigegeben? Dann lädt die Seite neu, danach noch einmal starten. In der Claude-App geht sie nicht: Link in Chrome öffnen.' : 'Die Kamera ist für diese Seite gesperrt. Tippe oben neben der Adresse auf das Symbol, erlaube die Kamera und starte noch einmal.' : e.name === 'NotFoundError' ? 'Es wurde keine Kamera gefunden.' : e.name === 'NotReadableError' ? 'Eine andere App benutzt gerade die Kamera.' : 'Die Hand-Erkennung konnte nicht starten: ' + (e.message || e.name));
@@ -188,23 +190,80 @@ $('hoeren').onclick = () => {
 };
 $('tippen').onsubmit = ev => { ev.preventDefault(); const t = $('satz').value.trim(); if (!t) return; if (versteh(t)) $('satz').value = ''; };
 
+// ---------------------------------------------------------------- Echte Hand (WLAN)
+const AUS = {
+  '': 'Die App bewegt gerade nur die virtuelle Hand. Mit dem ESP32 im selben WLAN bewegt sie auch die echte.',
+  nichts: 'Ich finde die Hand nicht. Ist der ESP32 an? Ist dein Handy im WLAN „Roboterhand“ oder im selben WLAN wie die Hand? Schalte sonst kurz die mobilen Daten aus.',
+  verboten: 'Chrome darf nicht auf Geräte im WLAN zugreifen. Öffne die Seite in Chrome, tippe auf das Symbol links neben der Adresse, dann auf Berechtigungen, und erlaube dort das lokale Netzwerk.',
+  browser: 'Dieser Browser kann keine Geräte im WLAN ansprechen. Nimm Chrome (Fassung 142 oder neuer) auf einem Android-Handy oder am PC.',
+  fassung: 'Das Programm auf dem ESP32 passt nicht zu dieser App. Lade das neue Programm auf den ESP32.',
+  weg: 'Die Verbindung ist abgerissen und kam nicht wieder. Die Hand hat angehalten.',
+};
+const funk = new Funk({ ids: hand.ids, merk, neu: () => zeigeFunk(), uebernimm: q => { hand.wunsch(q); hand.setzeStellung(q, true); hand.liveArt = null; if (!kamera) markiere(''); stelle(); zeigeRegler(); } });
+let warAn = false, wach = null;
+function zeigeFunk() {
+  const { zustand: z, info, wlan } = funk, an = funk.an, kann = !self.claude;
+  $('funk').dataset.z = z; $('funkkurz').textContent = { aus: 'Hand verbinden', sucht: 'Suche …', an: 'Verbunden', weg: 'Neuer Versuch …' }[z];
+  $('funkan').textContent = an ? 'Trennen' : z === 'aus' ? 'Verbinden' : 'Abbrechen'; $('funkan').hidden = $('selbst').hidden = !kann; $('funkhilfe').hidden = z !== 'aus' || !kann;
+  $('funktext').textContent = !kann ? 'In Claude geht das nicht. Öffne die App im Browser: maxziderkopf.github.io/virtuelle-hand' : z === 'aus' ? AUS[funk.grund] : z === 'sucht' ? 'Ich suche die Hand. Wenn dein Handy fragt, erlaube den Zugriff auf Geräte im lokalen Netzwerk.' : z === 'weg' ? 'Die Verbindung ist weg, die Hand hält an. Ich versuche es weiter.' : (info.motoren ? 'Verbunden.' : 'Verbunden. Der ESP32 rechnet mit, Motoren sind noch keine angeschlossen.') + (funk.hand === 'gestoppt' ? ' Die Hand ist gestoppt.' : '');
+  $('heim').hidden = !an; $('vergessen').hidden = !info.heim;
+  $('heimtext').textContent = { sucht: 'Die Hand sucht WLANs, das dauert ein paar Sekunden …', leer: 'Kein WLAN gefunden. Versuch es noch einmal.', versucht: 'Die Hand meldet sich an. Die Verbindung kann dabei kurz abreißen.', fehler: 'Das hat nicht geklappt. Stimmt das Passwort? Der ESP32 kann nur WLAN mit 2,4 GHz.', vergessen: 'Vergessen. Die Hand macht wieder ihr eigenes WLAN auf.' }[wlan] || (info.heim ? `Die Hand ist in „${info.heim}“ (Adresse ${info.ip}). Geh mit dem Handy in dasselbe WLAN, dann hast du auch wieder Internet.` : 'Ist die Hand in deinem normalen WLAN, musst du am Handy nichts mehr umstellen und hast weiter Internet.');
+  if ($('heimform').netze !== funk.netze) { $('heimform').netze = funk.netze; $('ssid').replaceChildren(...[...new Set(funk.netze)].map(n => { const o = neu('option', '', n); o.value = n; return o; })); }
+  $('heimform').hidden = !an || !funk.netze?.length || wlan === 'versucht' || wlan === 'ok';
+  if (an !== warAn) { warAn = an; if (an) sagt('Verbunden', 'Die App zeigt jetzt die Stellung der echten Hand.'); else if (z === 'weg') sagt('Unterbrochen', 'Die echte Hand hält an.'); else sagt('Getrennt', 'Die echte Hand hält an.'); hinweis = alt; bleibWach(an); }
+}
+async function bleibWach(an) { try { if (an) wach = await navigator.wakeLock?.request('screen'); else { await wach?.release(); wach = null; } } catch { /* dann geht der Bildschirm eben aus */ } }
+$('funk').onclick = () => zeige(tab === 'verbinden' ? 'gesten' : 'verbinden');
+$('funkan').onclick = () => funk.zustand === 'aus' ? funk.verbinde() : funk.trenne();
+$('adressform').onsubmit = ev => { ev.preventDefault(); const a = sauber($('adresse').value); if (!a) return; if (funk.zustand !== 'aus') funk.trenne(); funk.verbinde(a); };
+$('netzesuchen').onclick = () => funk.sucheNetze(); $('vergessen').onclick = () => funk.vergiss();
+$('heimform').onsubmit = ev => { ev.preventDefault(); const p = $('wpass').value; if (p && p.length < 8) { $('heimtext').textContent = 'Ein WLAN-Passwort hat mindestens 8 Zeichen.'; return; } $('wpass').value = ''; funk.insHeim($('ssid').value, p); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && funk.an) bleibWach(true); });
+
+// ---------------------------------------------------------------- Als App (PWA)
+let frage = null; const alsApp = matchMedia('(display-mode: standalone)').matches, geladen = performance.now(), KAMERA_DATEIEN = ['vision_bundle.mjs', 'hand_landmarker.task', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm'].map(f => './mp/' + f);
+function zeigeApp(fertig) {
+  $('einladung').hidden = !frage; $('einbauen2').hidden = !frage;
+  $('apptext').textContent = fertig || alsApp ? 'Die App ist installiert und läuft auch ohne Internet.' : self.claude ? '' : frage ? 'Dann liegt sie wie jede andere App auf deinem Startbildschirm und läuft auch ohne Internet.' : 'So wird daraus eine App: Tippe in Chrome oben rechts auf die drei Punkte, dann auf „Zum Startbildschirm hinzufügen“ und „Installieren“.';
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); frage = e; zeigeApp(); });
+addEventListener('appinstalled', () => { frage = null; zeigeApp(true); vorrat(); });
+$('einbauen').onclick = $('einbauen2').onclick = async () => { const f = frage; if (!f) return; f.prompt(); await f.userChoice; frage = null; zeigeApp(); };
+/** Holt die Kamera-Erkennung im Voraus, damit sie auch ohne Internet geht (im WLAN der Hand gibt es keins). */
+async function vorrat() {
+  const text = t => { $('vorrat').textContent = `Fassung ${FASSUNG}. ` + t; }; text(''); if (!self.caches || !navigator.serviceWorker?.controller) return;
+  try {
+    const fehlt = []; for (const f of KAMERA_DATEIEN) if (!await caches.match(f)) fehlt.push(f);
+    if (fehlt.length) { const n = navigator.connection; if (n?.saveData || n?.type === 'cellular') return text('Die Kamera braucht beim ersten Mal noch Internet.'); text('Die Kamera-Erkennung wird für unterwegs geladen (22 MB) …'); for (const f of fehlt) { const a = await holen(f); if (!a.ok) throw 0; await a.blob(); for (let i = 0; !await caches.match(f); i++) { if (i > 20) throw 0; await new Promise(r => setTimeout(r, 200)); } } }        // eingelagert wird nebenbei, also nachsehen
+    text('Auch die Kamera geht ohne Internet.');
+  } catch { text('Die Kamera braucht noch Internet.'); }
+}
+zeigeApp(); $('vorrat').textContent = `Fassung ${FASSUNG}.`;
+if (!self.claude && navigator.serviceWorker) {
+  const hatte = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatte && performance.now() - geladen < 20000 && !kamera && funk.zustand === 'aus') location.reload(); else if (alsApp) vorrat(); });       // neue Fassung gleich zeigen, aber nie mitten in der Arbeit
+  navigator.serviceWorker.register('./sw.js').then(() => { if (alsApp && hatte) vorrat(); }).catch(() => { /* dann laeuft sie nur mit Internet */ });
+}
+
 // ---------------------------------------------------------------- Uhr
 function stelle() { bild.stelle(hand.lagen(), hand.motorWinkel(), hand.motoren); }
 function schritt(t) {
   const dt = Math.min(0.1, (t - alt) / 1000 || 0); alt = t;
   let rest = dt, vor = false; while (rest > 1e-4) { const s = Math.min(rest, 1 / 60); vor = hand.schritt(s) || vor; rest -= s; }
+  funk.takt(t, hand.q);
   if (vor) { stelle(); lahm = dt > 0.05 ? lahm + 1 : Math.max(0, lahm - 1); if (lahm > 25) { lahm = -1e9; bild.sparsam(); } }        // langsames Handy: weniger Pixel und Schatten
   const sperre = new Set(hand.ids.some(k => Math.abs(hand.ziel[k] - hand.q[k]) > 3) ? Object.values(hand.gesperrt) : []); bild.melde(sperre);
   if (sperre.size && !hand.phasen.length && !kamera) { const g = [...sperre][0]; sagt('', 'Berührt ' + Hand.teilName(g) + ', darum geht es hier nicht weiter.'); hinweis = t; } else if (hinweis && t - hinweis > 1800) { $('sagt').textContent = ''; hinweis = 0; }
   if (++takt % 6 === 0) { if (tab === 'motoren' && vor) motorWerte(); if (tab === 'regler') for (const id in schieber) { const s = schieber[id]; if (document.activeElement !== s.e || hand.phasen.length) s.e.value = hand.ziel[id]; werte(id); } }
   bild.zeichne(dt);
 }
-self.HandApp = { hand, bild, schritt, versteh, zeige, kamera: () => kamera };                 // fuer Tests: ?still haelt die Uhr an
+self.HandApp = { hand, bild, schritt, versteh, zeige, funk, vorrat, kamera: () => kamera };                 // fuer Tests: ?still haelt die Uhr an
 const lauf = t => { schritt(t); requestAnimationFrame(lauf); };
 
 // ---------------------------------------------------------------- Start
 stelle(); new ResizeObserver(() => { bild.groesse(); bild.zeichne(0); }).observe($('buehne')); bild.groesse();
-zeigeEigene(); markiere('offen'); zeigeRegler(true);
+zeigeEigene(); markiere('offen'); zeigeRegler(true); zeigeFunk();
+if (!self.claude && merk.lies('verbunden', false)) erlaubnis().then(e => { if (e === 'granted') funk.verbinde(); });                 // letztes Mal verbunden und erlaubt: von allein
 const start = d => {
   const t = d?.tab || merk.lies('tab', 'gesten'); zeige($(t) ? t : 'gesten'); if (d?.q) { hand.setzeStellung(d.q, true); stelle(); if (d.titel) sagt(d.titel); markiere(d.aktiv ?? ''); }
 };

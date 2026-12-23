@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Virtuelle Hand",
+  "short_name": "Virtuelle Hand",
+  "description": "Steuert eine Roboterhand: mit Gesten, Reglern, Kamera und Sprache.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f4c5c",
+  "theme_color": "#0f4c5c",
+  "icons": [
+    { "src": "bilder/symbol-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "bilder/symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "bilder/symbol-rund-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

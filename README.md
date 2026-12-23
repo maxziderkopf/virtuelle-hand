@@ -7,8 +7,28 @@ Eine steuerbare 3D-Roboterhand im Browser. Sie zeigt eine Hand aus dem 3D-Drucke
 - **Kamera**: Die Roboterhand macht deine eigene Hand nach.
 - **Sprache**: zum Beispiel „Faust“ oder „Zeigefinger beugen“
 - **Motoren**: zeigt, welcher Motor gerade was tut
+- **Echte Hand**: verbindet sich über WLAN mit einem ESP32
 
 Ein Aufpasser verhindert, dass Finger und Daumen zusammenstoßen.
+
+## Als App auf dem Handy
+
+https://maxziderkopf.github.io/virtuelle-hand/ in Chrome öffnen und auf „Installieren“ tippen. Kommt der Knopf nicht: drei Punkte oben rechts, „Zum Startbildschirm hinzufügen“, „Installieren“.
+Danach läuft die App auch ohne Internet, sogar mit Kamera. Nur die Sprache braucht Internet.
+
+## Echte Hand über WLAN
+
+1. In der Arduino IDE `esp32/roboterhand/roboterhand.ino` öffnen, das Board „ESP32 Wrover Module“ (oder „ESP32 Dev Module“) wählen, hochladen. Es braucht keine Zusatz-Bibliotheken, nur das ESP32-Paket von Espressif (geprüft mit 3.3.10).
+2. Der ESP32 macht das WLAN „Roboterhand“ auf (Passwort „roboterhand“, oben im Programm änderbar; weil es hier steht, kennt es jeder).
+3. Handy in dieses WLAN, in der App auf „Hand verbinden“, „Verbinden“ und den Zugriff auf das lokale Netzwerk erlauben.
+4. Wer mag, meldet die Hand dort auch im Heim-WLAN an. Das Passwort geht nur an den ESP32 und liegt dort unverschlüsselt im Speicher.
+
+**Stand:** Der ESP32 rechnet mit und meldet seine Stellung zurück. Motoren steuert er noch nicht.
+
+Das geht mit Chrome ab Fassung 142 auf Android und am PC. Firefox und Safari (auch jeder Browser auf dem iPhone) lassen eine `https`-Seite nicht an Geräte im WLAN.
+Grundlage: [Local Network Access in Chrome](https://developer.chrome.com/blog/local-network-access).
+
+Was der ESP32 von sich aus tut: Er kennt die Grenzen jeder Bewegung, begrenzt das Tempo, hält bei Stopp sofort an und hält auch an, wenn die App länger als 1 Sekunde schweigt. Nach einer Unterbrechung übernimmt die App erst die Stellung der echten Hand, damit nichts springt. Er nimmt nur Befehle von dieser Seite an.
 
 ## Starten
 
@@ -36,6 +56,9 @@ Die Schrift kommt von Google Fonts. Für die Sprache nutzt der Browser seinen ei
 | `web/bild.js`, `web/app.js` | 3D-Bild und Bedienung |
 | `web/hand_daten.json`, `web/hand_netze.bin` | Form und Maße, erzeugt von `bau_daten.py` aus der Konstruktion (die liegt nicht in diesem Repository) |
 | `web/mp/` | Hand-Erkennung MediaPipe |
+| `web/funk.js` | Verbindung zum ESP32 |
+| `web/sw.js`, `web/manifest.webmanifest` | macht die Seite zur App. Bei jeder Änderung `FASSUNG` in `sw.js` und `app.js` hochzählen |
+| `esp32/roboterhand/` | Programm für den ESP32. `grenzen.h` kommt aus `node esp32/grenzen.mjs` |
 
 ## Tests
 
@@ -44,6 +67,8 @@ node test_kern.mjs faust
 node test_wechsel.mjs 0
 node test_kamera.mjs
 ```
+
+`esp32/test_logik.cpp` prüft die Rechenlogik des ESP32 auf dem PC (mit g++ übersetzen). `test_funk.mjs` spielt App und nachgebauten ESP32 zusammen durch.
 
 `test_browser.mjs` öffnet die ganze Seite in einem unsichtbaren Chrome und spielt ihr eine gezeichnete Hand als Kamera vor.
 

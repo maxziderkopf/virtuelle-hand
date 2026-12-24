@@ -126,7 +126,7 @@ z('arm', S('Zahnrad-Schutz an Haube'), 'schraube')
 # ------------------------------------------------------------------ 5 Handgelenk
 seil = lambda *g: [i for i, s in enumerate(SEILE) if (s['gruppe'], s['name'].split(' ')[0]) in g or s['gruppe'] in g]
 K('Handgelenk', 'Ein Kreuz-Gelenk: Es beugt vor und zurück und zur Seite.')
-schritt('Kreuz in die Gabel', 'Lege 2 Stoppmuttern außen in die Gabel-Taschen und 2 in das Kreuz.', 'Setze das Kreuz zwischen die Gabel und drehe die 2 dicken M4-Schrauben ein.', tipp='Nur so fest, dass sich das Kreuz leicht dreht, aber nicht wackelt.')
+schritt('Kreuz in die Gabel', 'Lege die 4 Stoppmuttern von vorn in die Taschen vom Kreuz.', 'Setze das Kreuz zwischen die Gabel und drehe die 2 dicken M4-Schrauben ein.', tipp='Nur so fest, dass sich das Kreuz leicht dreht, aber nicht wackelt.')
 b_ = [k for k in M('Achse beugen') + M('Achse seitlich') if an('Kreuz')(k)]; g_ = [k for k in M('Achse beugen') + M('Achse seitlich') if k not in b_]
 z('kreuz', 'Kreuz'); z('kreuz', b_, 'mutter')
 if g_: z('arm', g_, 'mutter')

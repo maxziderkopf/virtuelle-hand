@@ -2,6 +2,7 @@
 import * as T from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
 import { form } from './bild.js';
+import { kabelplan } from './kabel.js';
 
 const $ = id => document.getElementById(id);
 const neu = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
@@ -60,7 +61,7 @@ class Buehne {
     this.wurzel = new T.Group(); this.wurzel.rotation.x = -Math.PI / 2; this.szene.add(this.wurzel);
     this.tisch = new T.Group(); this.tisch.matrixAutoUpdate = false; this.wurzel.add(this.tisch);
     const m = (f, x) => new T.MeshStandardMaterial({ color: f, roughness: .55, metalness: .02, side: T.DoubleSide, ...x });
-    this.stoff = { fertig: m(FERTIG), glas: m(FERTIG, { transparent: true, opacity: .2, depthWrite: false }), alt: m(VORBEREITET), neu: FARBEN.map(f => m(f)) };
+    this.stoff = { hauch: m(FERTIG, { transparent: true, opacity: .09, depthWrite: false }), fertig: m(FERTIG), glas: m(FERTIG, { transparent: true, opacity: .2, depthWrite: false }), alt: m(VORBEREITET), neu: FARBEN.map(f => m(f)) };
     this.glas = false; this.teile = new Map(); this.seil = new Map(); this.fahrt = null; this.lauf = null; this.neu = true;
     const eisen = () => m(0xffffff, { vertexColors: true, metalness: .25, roughness: .4 });
     this.eisen = D.typen.map(t => { const g = schraube(t), n = D.teile.filter(x => x.t !== undefined && D.typen[x.t] === t).length; return ['fertig', 'neu'].map(a => { const x = new T.InstancedMesh(g, a === 'neu' ? eisen() : eisen(), n); x.count = 0; x.frustumCulled = false; x.userData.wer = []; this.tisch.add(x); return x; }); });
@@ -68,6 +69,8 @@ class Buehne {
     this.ringe = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ map: new T.CanvasTexture(k2), color: MUTTER, size: 17, sizeAttenuation: false, transparent: true, depthTest: false })); this.ringe.frustumCulled = false; this.ringe.renderOrder = 5; this.tisch.add(this.ringe);
     this.linien = new T.LineSegments(new T.BufferGeometry(), new T.LineDashedMaterial({ color: 0xffffff, dashSize: 3, gapSize: 3, transparent: true, opacity: .75 })); this.linien.frustumCulled = false; this.tisch.add(this.linien);
     this.steuer = new OrbitControls(this.kamera, canvas); Object.assign(this.steuer, { enableDamping: true, dampingFactor: .12, minDistance: 40, maxDistance: 3200, rotateSpeed: .85, screenSpacePanning: true });
+    this.details = Object.entries(D.details).map(([i, f]) => [+i, f.map(n => { const x = new T.Mesh(geo(n), m((([a, b, c]) => a << 16 | b << 8 | c)(D.formen[n].farbe))); x.matrixAutoUpdate = false; x.userData.i = +i; x.visible = false; this.tisch.add(x); return x; })]);
+    this.kabel = new Map(); this.marken = [];
     this.steuer.addEventListener('change', () => { this.neu = true; }); this.steuer.addEventListener('start', () => { this.fahrt = null; });
   }
   lage(i, M = new T.Matrix4()) {
@@ -82,13 +85,47 @@ class Buehne {
     return x;
   }
 
+  /** Kabel nr als Gitter-Liste: Linien, Stecker, Steckstelle */
+  leitung(nr) {
+    let l = this.kabel.get(nr); if (l) return l; const k = D.kabel[nr], stoff = (f, x) => new T.MeshStandardMaterial({ color: f, roughness: .5, transparent: true, ...x });
+    l = k.p.map((p, j) => new T.Mesh(rohr(p, k.r), stoff(k.f[j]))); const dunkel = stoff(0x2a3036);
+    for (const [a, b, c, d, e, f] of k.s ?? []) { const x = new T.Mesh(new T.BoxGeometry(d - a, e - b, f - c), dunkel); x.position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); l.push(x); }
+    if (k.j) l.push(new T.Mesh(rohr(k.j, 2), dunkel));
+    for (const x of l) { x.userData.k = nr; this.tisch.add(x); } this.kabel.set(nr, l); return l;
+  }
+  /** Kabel zeigen: nrs = alle, wahl = das hervorgehobene (oder null), kurz = nur bis zum Riegel */
+  zeigeKabel(nrs, wahl = null, kurz = false) {
+    for (const l of this.kabel.values()) for (const x of l) x.visible = false; if (this.schein) { this.schein.forEach(x => { this.tisch.remove(x); x.geometry.dispose(); x.material.dispose(); }); this.schein = null; }
+    for (const nr of nrs) { const k = D.kabel[nr], l = this.leitung(nr), blass = wahl !== null && nr !== wahl; l.forEach((x, j) => { const linie = j < k.p.length; x.visible = !(kurz && k.s && !linie && j < k.p.length + k.s.length); x.material.opacity = blass ? .3 : 1; x.material.depthWrite = !blass; x.renderOrder = blass ? 1 : 3; if (linie) x.geometry.setDrawRange(0, kurz && k.k ? k.k * 36 : Infinity); }); }
+    if (wahl !== null) { const k = D.kabel[wahl]; this.schein = k.p.map(p => { const x = new T.Mesh(rohr(p, k.r + 1.1), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .38, depthTest: false, depthWrite: false })); x.renderOrder = 4; x.userData.k = wahl; this.tisch.add(x); return x; }); }
+    this.neu = true;
+  }
+  /** Kabelplan: voll = feste Teile, glas = durchsichtige, hell = ein Teil in Koralle */
+  zeigePlan(voll, glas, hell) {
+    this.zeige({ z: [] }, [...voll, ...glas], []); this.lauf = null; const g = new Set(glas); this.glas = false;
+    for (const i of this.da) if (D.teile[i].t === undefined) this.teil(i).material = i === hell ? this.stoff.neu[0] : g.has(i) ? this.stoff.hauch : this.stoff.fertig;
+    this.genau(); this.neu = true;
+  }
+  /** Platinen und Klemmen farbig und genau, ausser sie sind gerade neu oder durchsichtig */
+  genau() { for (const [i, l] of this.details) { const da = this.da?.includes(i) && !this.neue.has(i), an = da && !this.glas; if (da) this.teil(i).visible = !an; const M = an && this.lage(i); for (const x of l) { x.visible = an; if (an) { x.matrix.copy(M); x.matrixWorldNeedsUpdate = true; } } } }
+  /** Punkte einer Linie im Tisch-Rahmen */
+  punkte([o, n]) { const q = new Float32Array(puffer, o, n * 3); return Array.from({ length: n }, (_, i) => new T.Vector3(q[i * 3], q[i * 3 + 1], q[i * 3 + 2])); }
+  /** Bildschirm-Ort eines Punkts (px in der Buehne), z > 1 = hinter der Kamera */
+  aufSchirm(p) { const v = p.clone().applyMatrix4(this.tisch.matrixWorld).project(this.kamera); return [(v.x + 1) / 2 * this.canvas.clientWidth, (1 - v.y) / 2 * this.canvas.clientHeight, v.z]; }
+  /** Welches der Kabel liegt am naechsten am Finger? */
+  tippeKabel(x, y, nrs) {
+    const r = this.canvas.getBoundingClientRect(), a = x - r.left, b = y - r.top; let gut = [20, null]; this.kamera.updateMatrixWorld();
+    for (const nr of nrs) for (const l of D.kabel[nr].p) { const q = this.punkte(l).map(p => this.aufSchirm(p)); for (let i = 1; i < q.length; i++) { const [x0, y0, z0] = q[i - 1], [x1, y1, z1] = q[i]; if (z0 > 1 || z1 > 1) continue; const dx = x1 - x0, dy = y1 - y0, t = Math.min(1, Math.max(0, ((a - x0) * dx + (b - y0) * dy) / Math.max(1e-6, dx * dx + dy * dy))), w = Math.hypot(a - x0 - t * dx, b - y0 - t * dy); if (w < gut[0] - .5) gut = [w, nr]; } }
+    return gut[1];
+  }
+
   /** Alte Seile duenn und blass, die neuen dick und bunt */
   dicke(x, neu) { const g = x.geometry, d = neu ? 2 : 1; if (g.userData.d !== d) { const p = g.attributes.position, n = g.attributes.normal, r = (g.userData.d === 2 ? -1 : 1) * .9; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * r, p.getY(i) + n.getY(i) * r, p.getZ(i) + n.getZ(i) * r); p.needsUpdate = true; g.userData.d = d; } }
 
   /** s: Schritt (oder Motor-Fassung davon), da: fertige Teile, straenge: [[Seil, 'r'|'s', Farbe oder null]] */
   zeige(s, da, straenge) {
     const e = s.dreh ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.tisch.matrix.set(e[0], e[1], e[2], 0, e[3], e[4], e[5], 0, e[6], e[7], e[8], 0, 0, 0, 0, 1); this.tisch.matrixWorldNeedsUpdate = true;
-    for (const x of this.teile.values()) x.visible = false; for (const x of this.seil.values()) x.visible = false;
+    for (const x of this.teile.values()) x.visible = false; for (const x of this.seil.values()) x.visible = false; for (const [, l] of this.details) for (const x of l) x.visible = false; this.zeigeKabel([]); this.marken = [];
     for (const [a, b] of this.eisen) for (const x of [a, b]) { x.count = 0; x.userData.wer = []; }
     this.da = da; this.neue = new Map();                                       // Teil -> { farbe, zuege: [[Nr, Richtung, Weite]] }
     const sorten = new Map();
@@ -118,7 +155,7 @@ class Buehne {
   mitGlas(an) {
     this.glas = an; for (const i of this.da ?? []) if (!this.neue.has(i) && D.teile[i].t === undefined) this.teil(i).material = an ? this.stoff.glas : this.stoff.fertig;
     for (const x of this.seil.values()) { const n = this.zug?.includes(x); x.material.opacity = an && !n ? .16 : 1; x.material.depthWrite = !an || n; x.renderOrder = n ? 2 : 0; }
-    for (const [a] of this.eisen) { a.material.transparent = an; a.material.opacity = an ? .25 : 1; a.material.depthWrite = !an; a.material.needsUpdate = true; } this.neu = true;
+    for (const [a] of this.eisen) { a.material.transparent = an; a.material.opacity = an ? .25 : 1; a.material.depthWrite = !an; a.material.needsUpdate = true; } this.genau(); this.neu = true;
   }
   /** Teil um a (0 = weit draussen, 1 = am Platz) je Zug verschieben */
   versatz(x, t) { const v = new T.Vector3(); for (const [nr, d, w] of x.zuege) if (d) { const a = Math.min(1, Math.max(0, t - nr)), e = a < .5 ? 4 * a ** 3 : 1 - (2 - 2 * a) ** 3 / 2; v.addScaledVector(d, w * (1 - e)); } return v; }
@@ -142,19 +179,25 @@ class Buehne {
   kugel(start) {
     const b = new T.Box3(), k = new T.Sphere(), box = new T.Box3();
     for (const [i, x] of this.neue) { const t = D.teile[i], g = t.t === undefined ? geo(t.f) : this.eisen[t.t][0].geometry; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(x.M); b.union(box); if (start) b.union(box.translate(this.versatz(x, 0).multiplyScalar(.8))); }
+    for (const nr of this.dazu ?? []) for (const l of D.kabel[nr].p) for (const p of this.punkte(l)) b.expandByPoint(p);
     if (!this.neue.size) for (const x of this.zug) { x.geometry.computeBoundingBox(); b.union(x.geometry.boundingBox); }
     b.getBoundingSphere(k); this.wurzel.updateMatrixWorld(); return k.applyMatrix4(new T.Matrix4().multiplyMatrices(this.wurzel.matrixWorld, this.tisch.matrix));
   }
   blick(r, sofort) {
-    const k = this.kugel(true); this.ringe.visible = this.kleine.length > 0 && k.radius > 75; this.setze(this.zeit ?? 0); const breit = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight), f = Math.tan(this.kamera.fov * Math.PI / 360) * Math.min(1, breit * .95), weit = Math.max(48, k.radius * 1.16) / Math.sin(Math.atan(f));
-    const d = new T.Vector3(...r).normalize(), ort = k.center.clone().addScaledVector(d, weit); ort.y += 0;
-    if (sofort || ruhig.matches) { this.kamera.position.copy(ort); this.steuer.target.copy(k.center); this.steuer.update(); this.neu = true; return; }
+    const k = this.kugel(true); this.ringe.visible = this.kleine.length > 0 && k.radius > 75; this.setze(this.zeit ?? 0); this.fahre(k, r, sofort);
+  }
+  /** Kamera so stellen, dass die Kugel k (Welt) aus Richtung r ins Bild passt */
+  fahre(k, r, sofort, mind = 48) {
+    const breit = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight), f = Math.tan(this.kamera.fov * Math.PI / 360) * Math.min(1, breit * .95), weit = Math.max(mind, k.radius * 1.16) / Math.sin(Math.atan(f));
+    const d = new T.Vector3(...r).normalize(), ort = k.center.clone().addScaledVector(d, weit);
+    if (sofort || ruhig.matches) { this.fahrt = null; this.kamera.position.copy(ort); this.steuer.target.copy(k.center); this.steuer.update(); this.neu = true; return; }
     this.fahrt = { t0: performance.now(), a: this.kamera.position.clone(), z: this.steuer.target.clone(), b: ort, y: k.center.clone() };
   }
   tippe(x, y) {
     const r = this.canvas.getBoundingClientRect(), s = new T.Raycaster(); this.kamera.updateMatrixWorld(); s.setFromCamera(new T.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), this.kamera);
     for (const h of s.intersectObjects(this.tisch.children, false)) {
-      const o = h.object; if (!o.visible || o === this.linien || o === this.ringe) continue; if (o.material === this.stoff.glas || (this.glas && o.isInstancedMesh && o.material.transparent)) continue;
+      const o = h.object; if (!o.visible || o === this.linien || o === this.ringe) continue; if (o.material === this.stoff.glas || o.material === this.stoff.hauch || (this.glas && o.isInstancedMesh && o.material.transparent)) continue;
+      if (o.userData.k !== undefined) { const k = D.kabel[o.userData.k]; return `${k.n}: ${k.von} → ${k.nach}`; }
       if (o.userData.s !== undefined) { const q = D.seile[o.userData.s]; return `${q.g}: ${q.n}${q.m ? ', Motor ' + zwei(q.m) : ''}`; }
       const i = o.isInstancedMesh ? o.userData.wer[h.instanceId] : o.userData.i; if (i === undefined) continue; const t = D.teile[i]; return t.t === undefined ? t.n : D.typen[t.t].n;
     }
@@ -164,7 +207,7 @@ class Buehne {
     const c = this.canvas, w = c.clientWidth, h = c.clientHeight, p = Math.min(2, devicePixelRatio); if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.r.setPixelRatio(p); this.r.setSize(w, h, false); this.kamera.aspect = w / Math.max(1, h); this.kamera.setViewOffset(w, h, 0, -Math.min(34, h * .07), w, h); this.kamera.updateProjectionMatrix(); this.neu = true; }
     if (this.fahrt) { const f = this.fahrt, a = Math.min(1, (jetzt - f.t0) / 650), e = 1 - (1 - a) ** 3; this.kamera.position.lerpVectors(f.a, f.b, e); this.steuer.target.lerpVectors(f.z, f.y, e); this.neu = true; if (a === 1) this.fahrt = null; }
     if (this.lauf) { const a = (jetzt - this.lauf.t0) / this.lauf.dauer; if (a >= 0) this.setze(Math.min(1, a) * Math.max(1, this.anz)); if (a >= 1) this.lauf = null; }
-    this.steuer.update(); if (this.neu) { this.neu = false; this.r.render(this.szene, this.kamera); }
+    this.steuer.update(); if (this.neu) { this.neu = false; this.r.render(this.szene, this.kamera); this.marken.forEach(f => f()); }
   }
 }
 
@@ -195,7 +238,7 @@ function zeige(n, sofort) {
   if (m) $('motor').replaceChildren(...[['Motor', zwei(m)], ['bewegt', mo.n], ['sitzt', { links: 'links am Arm', rechts: 'rechts am Arm', oben: 'oben auf dem Deckel', unten: 'unten am Arm' }[mo.seite]], ['Steckplatz', 'Platine ' + mo.s], ['Einbau-Winkel', Math.round(mo.w) + '°']].flatMap(([a, b]) => [neu('dt', '', a), neu('dd', '', b)]));
   if (v) { const b = $('nummern').children[motor - 1]; $('nummern').scrollLeft = b.offsetLeft - $('nummern').clientWidth / 2 + 24; }
   // 3D
-  const da = D.gruppen[s.bg].slice(0, s.da); buehne.zeige(s, da, straenge(n, s)); roentgen(!!s0.blick?.x || !s.z.length && !!s0.seile); buehne.blick(s0.blick?.r ?? RICHTUNG, sofort); if (ruhig.matches) buehne.setze(99); else buehne.spiele(); $('sagt').textContent = '';
+  const da = D.gruppen[s.bg].slice(0, s.da); buehne.zeige(s, da, straenge(n, s)); buehne.dazu = null; if (s0.kabel) { buehne.zeigeKabel(s0.kabel, null, !!s0.kurz); if (s0.bg === 'boden') buehne.dazu = s0.kabel; } roentgen(!!s0.blick?.x || !s.z.length && !!s0.seile); buehne.blick(s0.blick?.r ?? RICHTUNG, sofort); if (ruhig.matches) buehne.setze(99); else buehne.spiele(); $('sagt').textContent = '';
   // Teile-Liste
   const li = (f, anzahl, text, eckig) => { const l = neu('li'), p = neu('span', 'farbe' + (eckig ? ' eckig' : '')); if (f === null) p.style.visibility = 'hidden'; else p.style.background = css(f); l.append(p, neu('b', '', anzahl), neu('span', '', text)); return l; };
   const zahl = new Map(); for (const z of s.z) { if (z.schon) continue; if (z.alt) { zahl.set(z.alt, [VORBEREITET, 1, 1]); continue; } for (const i of z.n) { const t = D.teile[i], k = t.t === undefined ? t.n : D.typen[t.t].n, x = zahl.get(k); if (s.z.some(q => q !== z && !q.alt && q.n.includes(i) && s.z.indexOf(q) < s.z.indexOf(z))) continue; if (x) x[1]++; else zahl.set(k, [buehne.neue.get(i).farbe, 1, t.t === undefined]); } }
@@ -203,7 +246,7 @@ function zeige(n, sofort) {
   $('teile').replaceChildren(...[...zahl].map(([k, [f, a, e]]) => li(f, a + ' ×', k, e)), ...inbus.map(w => li(null, '', w))); $('brauchst').hidden = !zahl.size;
   $('text').replaceChildren(...s0.text.map(t => { const l = neu('li'); l.append(neu('span', '', t)); return l; }));
   $('nochmal').hidden = !s0.varianten && s0.z.every(z => z.schon);
-  $('inapp').hidden = !s0.app; if (s0.app) { $('inapp').href = './?tab=' + s0.app; $('inapp').textContent = { verbinden: 'Hand verbinden', motoren: 'Motoren in der App öffnen' }[s0.app]; }
+  $('inapp').hidden = !s0.app; if (s0.app) { const plan = s0.app.startsWith('kabel-'); $('inapp').href = plan ? '?kabel=' + s0.app.slice(6) : './?tab=' + s0.app; $('inapp').textContent = plan ? 'Kabelplan öffnen' : { verbinden: 'Hand verbinden', motoren: 'Motoren in der App öffnen' }[s0.app]; $('inapp').onclick = plan ? e => { e.preventDefault(); kabel.auf(s0.app.slice(6)); } : null; }
   $('tipp').hidden = !s0.tipp; $('tipp').replaceChildren(neu('b', '', 'Tipp'), s0.tipp ?? '');
   seilListe(s0);
   $('zurueck').disabled = !n; $('weiter').textContent = v ? (fertig.has(name(n, motor)) ? 'Nächster Motor' : `Motor ${zwei(motor)} fertig`) : n === S.length - 1 ? 'Alles fertig' : 'Fertig, weiter';
@@ -221,6 +264,7 @@ function roentgen(an) { buehne.mitGlas(an); $('roentgen').setAttribute('aria-pre
 
 // ---------------------------------------------------------------- Uebersicht
 function plan(an) {
+  if (kabel.offen) kabel.zu();
   $('plan').hidden = !an; $('schritt').hidden = an; $('uebersicht').setAttribute('aria-pressed', an); $('inhalt').scrollTop = 0; if (!an) return;
   const n = S.filter((_, i) => istFertig(i)).length; $('planstand').textContent = n ? `${n} von ${S.length} Schritten sind fertig.` : `${S.length} Schritte in ${D.kapitel.length} Kapiteln. Du kannst jederzeit aufhören, die App merkt sich deinen Stand.`;
   $('kapitel').replaceChildren(...D.kapitel.map((k, j) => {
@@ -233,19 +277,20 @@ function plan(an) {
 
 // ---------------------------------------------------------------- Knoepfe
 $('weiter').onclick = () => {
-  if (!$('plan').hidden) return plan(false);
+  if (kabel.offen) return kabel.weiter(); if (!$('plan').hidden) return plan(false);
   const v = S[nr].varianten; fertig.add(name(nr, v && motor)); merk.setz('fertig', [...fertig]);
   if (v) { const o = v.find(x => !fertig.has(name(nr, x.nr))); if (o) { motor = o.nr; return zeige(nr); } motor = 1; }
   if (nr < S.length - 1) zeige(nr + 1); else { stand(); $('sagt').textContent = 'Geschafft! Deine Hand ist fertig.'; }
 };
-$('zurueck').onclick = () => { if (!$('plan').hidden) return plan(false); if (nr) zeige(nr - 1); };
-$('nochmal').onclick = () => { buehne.spiele(); };
+$('zurueck').onclick = () => { if (kabel.offen) return kabel.zurueck(); if (!$('plan').hidden) return plan(false); if (nr) zeige(nr - 1); };
+$('nochmal').onclick = () => kabel.offen ? kabel.ganz() : buehne.spiele();
 $('roentgen').onclick = () => roentgen($('roentgen').getAttribute('aria-pressed') !== 'true');
-$('uebersicht').onclick = () => plan($('plan').hidden);
-addEventListener('keydown', e => { if (e.target.closest('button,a,summary,input') || !$('plan').hidden) return; if (e.key === 'ArrowRight') { if (nr < S.length - 1) zeige(nr + 1); } else if (e.key === 'ArrowLeft') { if (nr) zeige(nr - 1); } });
-let druck = null; $('bild').addEventListener('pointerdown', e => { druck = [e.clientX, e.clientY]; }); $('bild').addEventListener('pointerup', e => { if (druck && Math.hypot(e.clientX - druck[0], e.clientY - druck[1]) < 6) $('sagt').textContent = buehne.tippe(e.clientX, e.clientY); druck = null; });
+$('uebersicht').onclick = () => plan(kabel.offen || $('plan').hidden); $('kabelauf').onclick = () => kabel.auf();
+addEventListener('keydown', e => { if (e.target.closest('button,a,summary,input') || !$('plan').hidden) return; if (kabel.offen) { if (e.key === 'ArrowRight') kabel.geh(1); else if (e.key === 'ArrowLeft') kabel.geh(-1); return; } if (e.key === 'ArrowRight') { if (nr < S.length - 1) zeige(nr + 1); } else if (e.key === 'ArrowLeft') { if (nr) zeige(nr - 1); } });
+let druck = null; $('bild').addEventListener('pointerdown', e => { druck = [e.clientX, e.clientY]; }); $('bild').addEventListener('pointerup', e => { if (druck && Math.hypot(e.clientX - druck[0], e.clientY - druck[1]) < 6 && !(kabel.offen && kabel.tippe(e.clientX, e.clientY))) $('sagt').textContent = buehne.tippe(e.clientX, e.clientY); druck = null; });
 
-zeige(nr, true); $('laden').remove();
+const kabel = kabelplan({ D, buehne, T, $, neu, merk, css, zwei, zuSchritt: () => { $('schritt').hidden = false; zeige(nr); } });
+zeige(nr, true); const kabelWahl = new URLSearchParams(location.search).get('kabel'); if (kabelWahl !== null) kabel.auf(kabelWahl, true); $('laden').remove();
 const schleife = t => { buehne.bild(t); requestAnimationFrame(schleife); }; requestAnimationFrame(schleife);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.bau = { D, buehne, zeige, T, get nr() { return nr; } };                       // fuer die Tests
+window.bau = { D, buehne, zeige, T, kabel, get nr() { return nr; } };                       // fuer die Tests

@@ -11,7 +11,7 @@ lies = lambda f: open(os.path.join(HIER, f), 'rb').read() if os.path.isfile(os.p
 def lauf(name, *cmd, ordner=HIER, pflicht=True):
     r = subprocess.run(cmd, cwd=ordner, capture_output=True, text=True, encoding='utf-8', errors='replace')
     letzte = [z for z in (r.stdout + r.stderr).strip().splitlines() if z.strip()]
-    print('%4.0f s  %-8s %-34s %s' % (time.time() - T0, 'ok' if not r.returncode else 'FEHLER', name, letzte[-1][:150] if letzte else ''), flush=True)
+    print('%4.0f s  %-8s %-34s %s' % (time.time() - T0, 'ok' if not r.returncode else 'FEHLER', name, letzte[-1][:150] if letzte else 'keine Ausgabe, Code %#x' % (r.returncode & 0xffffffff)), flush=True)
     if r.returncode:
         print('\n'.join('          ' + z[:220] for z in letzte[-25:]))
         if pflicht: raise SystemExit('Abgebrochen bei: ' + name)
@@ -24,7 +24,7 @@ def parallel(*jobs):
 
 def anleitung():
     lauf('Teile holen', *PY, 'teile.py', 'neu', ordner=BAU); lauf('Reihenfolge vollständig', *PY, 'folge.py', ordner=BAU)
-    lauf('Kommt man überall dran', *PY, 'pruefen.py', ordner=BAU); lauf('Daten der Anleitung', *PY, 'daten.py', ordner=BAU)
+    parallel(lambda: lauf('Kommt man überall dran', *PY, 'pruefen.py', ordner=BAU), lambda: lauf('Kabel passen überall durch', *PY, 'kabel.py', ordner=BAU)); lauf('Daten der Anleitung', *PY, 'daten.py', ordner=BAU)
 
 
 def blicke():

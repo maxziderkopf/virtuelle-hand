@@ -40,16 +40,20 @@ ul,ol{margin:0;padding:0;list-style:none}
 #text{counter-reset:t}#text li{counter-increment:t;display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;margin-bottom:10px}#text li::before{content:counter(t);font-weight:800;color:var(--leise)}
 #seile{margin-top:20px}.seilnamen li{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:600}#seile .leise{margin:10px 0 0}
 #tipp{background:var(--feld);border-radius:14px;padding:12px 14px;margin:16px 0 0}#tipp b{display:block}
-#motor{background:var(--feld);border-radius:14px;padding:12px 14px;margin:0 0 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px}#motor dt{color:light-dark(#3a5963,#b9d5da)}#motor dd{margin:0;font-weight:600}
-#nummern{position:relative;display:flex;gap:8px;margin:0 -16px 12px;padding:4px 16px;overflow-x:auto;scrollbar-width:thin}#nummern button{flex:0 0 48px;background:var(--feld);border-radius:14px;font-weight:800;padding:0;position:relative;font-variant-numeric:tabular-nums}
-#nummern button[aria-pressed=true]{background:var(--aktiv);color:var(--aufaktiv)}#nummern .ok::after{content:"✓";position:absolute;right:5px;top:1px;font-size:13px}
+#motor,#kdaten{background:var(--feld);border-radius:14px;padding:12px 14px;margin:0 0 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px}#motor dt,#kdaten dt{color:light-dark(#3a5963,#b9d5da)}#motor dd,#kdaten dd{margin:0;font-weight:600}
+#nummern,#knummern{position:relative;display:flex;gap:8px;margin:0 -16px 12px;padding:4px 16px;overflow-x:auto;scrollbar-width:thin}#nummern button,#knummern button{flex:0 0 48px;background:var(--feld);border-radius:14px;font-weight:800;padding:0;position:relative;font-variant-numeric:tabular-nums}
+#nummern button[aria-pressed=true],#knummern button[aria-pressed=true],#sorte button[aria-pressed=true]{background:var(--aktiv);color:var(--aufaktiv)}#nummern .ok::after,#knummern .ok::after{content:"✓";position:absolute;right:5px;top:1px;font-size:13px}
 table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--leise);text-align:left;font-size:14px}td,th{padding:7px 6px 7px 0;border-bottom:1px solid var(--feld)}td:first-child{width:24px}td .farbe{display:block;width:16px;height:16px}.r{text-align:right;padding-right:0}td:nth-child(2){font-weight:600}
 #fuss{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--feld);max-width:664px;width:100%;margin:auto}
 .knopf{background:var(--feld);border-radius:14px;padding:0 18px;font-weight:600;min-height:52px}.knopf:disabled{opacity:.45;cursor:default}
 .haupt{background:var(--aktiv);color:var(--aufaktiv);border-radius:14px;font-weight:800;padding:0 20px;min-height:52px;font-size:18px}
 #inapp{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:16px}
 #heim,#funk{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
-#wege{display:flex;flex-wrap:wrap;gap:8px}
+#sorte{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}#sorte button{background:var(--feld);border-radius:14px;font-weight:800}
+#enden{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}#enden button{background:none;box-shadow:inset 0 0 0 2px var(--feld2);border-radius:14px;padding:10px 14px;text-align:left;display:grid;align-content:start}#enden button[aria-pressed=true]{background:var(--feld2)}#enden span{font-size:14px;color:var(--leise)}#enden b{font-weight:800;overflow-wrap:anywhere}
+#kliste{margin:0 -8px}#kliste button{display:grid;grid-template-columns:18px minmax(0,1fr) 20px;gap:10px;width:100%;text-align:left;background:none;padding:6px 8px;border-radius:10px;align-items:center;font-weight:600}#kliste button[aria-current]{background:var(--feld)}#kliste i{font-style:normal;font-weight:800;color:var(--aktiv)}#kalle{margin-bottom:0}
+.schild{z-index:1;position:absolute;left:0;top:0;padding:3px 10px;border-radius:10px;background:#fff;color:#0f4c5c;font-weight:800;font-size:14px;line-height:1.4;white-space:nowrap;pointer-events:none}
+#kwege{margin-top:20px}#wege,#kwege{display:flex;flex-wrap:wrap;gap:8px}
 details{border-bottom:1px solid var(--feld)}summary{min-height:52px;display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:12px;align-items:center;font-weight:800;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-3px)}details[open] summary::after{transform:rotate(225deg)}
 summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-numeric:tabular-nums}
 #kapitel details button{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;width:100%;text-align:left;background:none;padding:6px 8px;border-radius:10px;align-items:center}#kapitel button[aria-current]{background:var(--feld);font-weight:600}#kapitel button i{font-style:normal;font-weight:800;color:var(--aktiv)}#kapitel details ul{padding-bottom:10px}
@@ -61,7 +65,7 @@ summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-nume
 <div id="buehne">
   <canvas id="bild" aria-label="3D-Bild vom Zusammenbau, mit dem Finger drehen und zoomen"></canvas>
   <div id="kopf"><h1 id="titel"></h1><p id="wo"></p></div>
-  <div id="knoepfe"><button class="pille" id="uebersicht" type="button" aria-pressed="false">Übersicht</button><button class="pille" id="roentgen" type="button" aria-pressed="false">Durchsichtig</button></div>
+  <div id="knoepfe"><button class="pille" id="uebersicht" type="button" aria-pressed="false">Übersicht</button><button class="pille" id="roentgen" type="button" aria-pressed="false">Durchsichtig</button><button class="pille" id="kabelzu" type="button" hidden>Zum Bauen</button></div>
   <p id="sagt" role="status"></p>
   <button class="pille" id="nochmal" type="button">Nochmal</button>
   <div id="laden"><span id="ladetext">Die Teile werden geladen</span><div><i id="ladebalken"></i></div></div>
@@ -79,10 +83,21 @@ summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-nume
     <p id="tipp"></p>
   </section>
   <section id="plan" hidden>
-    <p id="wege"><a class="knopf" id="heim" href="./">Zur Hand zurück</a> <a class="knopf" id="funk" href="./?tab=verbinden">Hand verbinden</a></p>
+    <p id="wege"><a class="knopf" id="heim" href="./">Zur Hand zurück</a> <button class="knopf" id="kabelauf" type="button">Kabelplan</button> <a class="knopf" id="funk" href="./?tab=verbinden">Hand verbinden</a></p>
     <p id="planstand"></p>
     <div id="kapitel"></div>
     <h2>Werkzeug</h2><p>Inbus 2,5 mm mit Kugelkopf, Inbus 2 mm als Winkel-Schlüssel, Inbus 3 mm, Zange für Quetschhülsen, Seitenschneider, Cutter-Messer, Schutzbrille, Sekundenkleber.</p>
+  </section>
+  <section id="kabel" hidden>
+    <div id="sorte" role="group" aria-label="Welche Kabel"></div>
+    <div id="knummern" role="group" aria-label="Motor wählen"></div>
+    <div id="enden" role="group" aria-label="Ende von nahem zeigen"></div>
+    <dl id="kdaten"></dl>
+    <div id="khinweis"></div>
+    <p id="kinfo" class="leise"></p>
+    <h2 id="kalle"></h2><p id="kstand" class="leise"></p>
+    <ul id="kliste"></ul>
+    <p id="kwege"><button class="knopf" id="kloesch" type="button">Haken löschen</button></p>
   </section>
 </main>
 <div id="fuss"><button class="knopf" id="zurueck" type="button">Zurück</button><button class="haupt" id="weiter" type="button">Fertig, weiter</button></div>

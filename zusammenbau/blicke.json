@@ -15,16 +15,16 @@
 },
 "Die 2 Motor-Platinen": {
 "r": [
-0.47,
-0.34,
-0.81
+-0.35,
+0.71,
+0.61
 ]
 },
 "Strom-Buchse und Klemmen": {
 "r": [
-0,
-0.71,
-0.71
+0.34,
+0.94,
+0
 ]
 },
 "Elkos und Kabel": {
@@ -36,9 +36,9 @@
 },
 "ESP32 mit dem Handy verbinden": {
 "r": [
-0.35,
-0.71,
-0.61
+0.3,
+0.94,
+0.17
 ]
 },
 "Halter und Spanner": {
@@ -582,9 +582,9 @@
 },
 "Stecken und schließen": {
 "r": [
-0.29,
+0,
 -0.82,
-0.5
+0.57
 ]
 },
 "Schale unten hinten": {
@@ -592,14 +592,16 @@
 0,
 0,
 1
-]
+],
+"x": 1
 },
 "Schale oben hinten": {
 "r": [
 0,
 0.34,
 0.94
-]
+],
+"x": 1
 },
 "Schale unten vorn": {
 "r": [

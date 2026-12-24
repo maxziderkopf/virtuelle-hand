@@ -72,6 +72,7 @@ Die Schrift kommt von Google Fonts. Für die Sprache nutzt der Browser seinen ei
 | `web/bild.js`, `web/app.js` | 3D-Bild und Bedienung |
 | `web/hand_daten.json`, `web/hand_netze.bin` | Form und Maße, erzeugt von `bau_daten.py` aus der Konstruktion (die liegt nicht in diesem Repository) |
 | `web/bauen.html`, `web/bauen.js` | Bauanleitung in 3D |
+| `web/kabel.js` | Kabelplan in 3D: 46 Einträge (Strom, Daten, Motoren), jedes Kabel von wo nach wo. Öffnen: Bauen → Übersicht → Kabelplan, oder `web/bauen.html?kabel=m05` |
 | `web/bau_daten.json`, `web/bau_netze.bin` | Schritte, Teile und Schrauben dafür (vereinfachte Formen, keine Druckdateien), erzeugt in `zusammenbau/` |
 | `web/mp/` | Hand-Erkennung MediaPipe |
 | `web/funk.js` | Verbindung zum ESP32 |
@@ -90,6 +91,7 @@ node test_kamera.mjs
 `esp32/test_logik.cpp` prüft die Rechenlogik des ESP32 auf dem PC (mit g++ übersetzen). `test_esp.mjs` vergleicht sie mit der App und lässt sie alle Gesten, abgebrochene Befehle und Kamera-Bewegungen nachfahren. `test_funk.mjs` spielt App und nachgebauten ESP32 zusammen durch.
 
 `zusammenbau/folge.py` enthält die Reihenfolge und alle Texte der Bauanleitung. `pruefen.py` rechnet nach, ob jedes Teil, jede Schraube und der Inbus-Schlüssel an seinen Platz kommen. `test_bauen.mjs` sucht die besten Blickwinkel und spielt die Seite durch.
+`zusammenbau/kabel.py` rechnet alle Kabelwege und prüft sie: nichts stößt an, die Schaltung hat keinen Kurzschluss, jede Klemme hat genug Plätze, alles passt durch das Rohr im Drehteller. Kabeldicke und Stecker-Maße sind angenommen, bis die echten Teile gemessen sind.
 Nach einer Änderung an der Konstruktion reicht `python -X utf8 alles_neu.py`: rechnet virtuelle Hand, ESP32-Zahlen und Bauanleitung neu, sucht die Blickwinkel, zählt die Fassung hoch und testet. Fehlt ein neues Teil in `folge.py`, bricht es ab.
 
 `test_browser.mjs` öffnet die ganze Seite in einem unsichtbaren Chrome und spielt ihr eine gezeichnete Hand als Kamera vor.

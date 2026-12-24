@@ -1,5 +1,5 @@
 // Haelt die App auf dem Geraet, damit sie auch ohne Internet startet. Bei jeder Aenderung FASSUNG hier UND in app.js hochzaehlen.
-const FASSUNG = 7, KERN = 'hand-' + FASSUNG, KAMERA = 'hand-mp-1.5.0', SCHRIFT = 'hand-schrift', CSS = 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap';
+const FASSUNG = 8, KERN = 'hand-' + FASSUNG, KAMERA = 'hand-mp-1.5.0', SCHRIFT = 'hand-schrift', CSS = 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap';
 const DATEIEN = ['./', 'index.html', 'app.js', 'bild.js', 'kern.js', 'kamera.js', 'funk.js', 'wege.js', 'three.module.js', 'OrbitControls.js', 'hand_daten.json', 'hand_netze.bin', 'bauen.html', 'bauen.js', 'kabel.js', 'bau_daten.json', 'bau_netze.bin', 'manifest.webmanifest', 'bilder/symbol-192.png', 'bilder/symbol-512.png', 'bilder/symbol-rund-512.png'];
 
 /** Schrift gleich mit holen. Klappt das nicht, nimmt der Browser eben seine eigene. */

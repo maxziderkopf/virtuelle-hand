@@ -56,6 +56,19 @@ def zug(nr):
     return out
 
 
+def wieder_auf():
+    """Fertige Hand, nur die Handrücken-Schalen ab: Gehen die 4 Deckel-Schrauben heraus, ohne den Daumen abzubauen?"""
+    import folge as F, pruefer as P
+    I = F.I; ab = [k for k in F.DA['arm'] if 'Handrücken-Schale' in k or ('satz' in I[k] and '(Handrücken-Schalen)' in I[k]['satz'] and I[k]['art'] == 'S')]
+    los = [k for k in F.DA['arm'] if 'satz' in I[k] and '(Deckel)' in I[k]['satz'] and F.kurz8(k) and I[k]['art'] == 'S']; assert len(los) == 4, los
+    welt = P.Welt([(k, I[k]['m']) for k in F.DA['arm'] if k not in ab + los]); zu = []
+    for k in los:
+        x = I[k]; a = x['a']; p = x['p'] - x['p'] @ a * a + a * x['h'][0]
+        frei = P.frei_weg(x['m'], welt, -a, 45, 1.0); wz = P.werkzeug(p, -a, welt, 1.5)
+        if not frei[0] or wz[0] == 'zu': zu.append((k, frei[2][:2], wz[0]))
+    return zu
+
+
 _Z = []
 def ZUEGE():
     import folge as F
@@ -82,4 +95,5 @@ if __name__ == '__main__':
         if not e['ok'] or krumm or e['v0'] > 1.0:
             print('  %-7s %-28s %-60s weg %.1f bei %s, Start %.1f %s %s' % ('FEHLER' if not e['ok'] else 'Hinweis', name[id(y)][:28], e['ids'][0][:60], e['v'], e.get('bei'), e['v0'], '%s %s' % e['wz'][:2] if 'wz' in e else '',
                   [(a[:24], round(b, 1)) for a, b in (e.get('wer') or (e['wz'][2] if 'wz' in e else []))][:3]))
-    sys.exit(bool(schlecht))
+    zu = wieder_auf(); print('Hand wieder öffnen, Daumen bleibt dran: %s' % ('geht' if not zu else 'FEHLER ' + str(zu)))
+    sys.exit(bool(schlecht or zu))

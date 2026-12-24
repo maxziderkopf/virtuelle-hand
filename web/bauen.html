@@ -47,7 +47,9 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 #fuss{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--feld);max-width:664px;width:100%;margin:auto}
 .knopf{background:var(--feld);border-radius:14px;padding:0 18px;font-weight:600;min-height:52px}.knopf:disabled{opacity:.45;cursor:default}
 .haupt{background:var(--aktiv);color:var(--aufaktiv);border-radius:14px;font-weight:800;padding:0 20px;min-height:52px;font-size:18px}
-#heim{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+#inapp{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:16px}
+#heim,#funk{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+#wege{display:flex;flex-wrap:wrap;gap:8px}
 details{border-bottom:1px solid var(--feld)}summary{min-height:52px;display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:12px;align-items:center;font-weight:800;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-3px)}details[open] summary::after{transform:rotate(225deg)}
 summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-numeric:tabular-nums}
 #kapitel details button{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;width:100%;text-align:left;background:none;padding:6px 8px;border-radius:10px;align-items:center}#kapitel button[aria-current]{background:var(--feld);font-weight:600}#kapitel button i{font-style:normal;font-weight:800;color:var(--aktiv)}#kapitel details ul{padding-bottom:10px}
@@ -72,11 +74,12 @@ summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-nume
     <dl id="motor"></dl>
     <h2 id="brauchst">Das brauchst du</h2><ul id="teile"></ul>
     <h2>So geht es</h2><ol id="text"></ol>
+    <a class="haupt" id="inapp" hidden></a>
     <div id="seile"></div>
     <p id="tipp"></p>
   </section>
   <section id="plan" hidden>
-    <p><a class="knopf" id="heim" href="./">Zur Hand zurück</a></p>
+    <p id="wege"><a class="knopf" id="heim" href="./">Zur Hand zurück</a> <a class="knopf" id="funk" href="./?tab=verbinden">Hand verbinden</a></p>
     <p id="planstand"></p>
     <div id="kapitel"></div>
     <h2>Werkzeug</h2><p>Inbus 2,5 mm mit Kugelkopf, Inbus 2 mm als Winkel-Schlüssel, Inbus 3 mm, Zange für Quetschhülsen, Seitenschneider, Cutter-Messer, Schutzbrille, Sekundenkleber.</p>

@@ -133,11 +133,12 @@ STAND, schritte = {}, []
 for j, s in enumerate(F.SCHRITTE):
     q = dict(k=s['kap'], titel=s['titel'], text=s['text'])
     if s['tipp']: q['tipp'] = s['tipp']
-    for k in ('motor', 'schlauch', 'seil', 'ohne_kurz', 'nurkurz'):
+    for k in ('motor', 'schlauch', 'seil', 'ohne_kurz', 'nurkurz', 'app'):
         if s.get(k): q[k] = s[k]
     if 'seile' in s: q['seile'] = [i for i in s['seile'] if not (s.get('ohne_kurz') and F.SEILE[i]['motor'] is None)]
     if s.get('varianten'): q['varianten'] = [dict(nr=v['nr'], **einer(v)) for v in s['varianten']]
     else: q.update(einer(s))
+    if s.get('zeig'): q['z'] = [dict(n=[nr[k] for k in s['zeig']], w=0, d=None, schon=1)]          # nur hervorheben, nichts einbauen
     b = BLICKE.get(s['titel'])
     if b: q['blick'] = b
     schritte.append(q)

@@ -3,7 +3,7 @@ import { Hand, GESTEN, FOLGEN, FINGER_NAME, befehl, zahl } from './kern.js';
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
 import { Funk, erlaubnis, sauber } from './funk.js';
-const FASSUNG = 4;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
+const FASSUNG = 5;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -305,7 +305,8 @@ stelle(); new ResizeObserver(() => { bild.groesse(); bild.zeichne(0); }).observe
 zeigeEigene(); markiere('offen'); zeigeRegler(true); zeigeFunk();
 if (!self.claude && merk.lies('verbunden', false)) erlaubnis().then(e => { if (e === 'granted') funk.verbinde(); });                 // letztes Mal verbunden und erlaubt: von allein
 const start = d => {
-  const t = d?.tab || merk.lies('tab', 'gesten'); zeige($(t) ? t : 'gesten'); if (d?.q) { hand.setzeStellung(d.q, true); stelle(); if (d.titel) sagt(d.titel); markiere(d.aktiv ?? ''); }
+  const u = new URLSearchParams(location.search).get('tab'); if (u) history.replaceState(null, '', location.pathname);                    // aus der Bauanleitung: ./?tab=verbinden
+  const t = d?.tab || u || merk.lies('tab', 'gesten'); zeige($(t) ? t : 'gesten'); if (d?.q) { hand.setzeStellung(d.q, true); stelle(); if (d.titel) sagt(d.titel); markiere(d.aktiv ?? ''); }
 };
 self.claude?.hot?.snapshot?.(() => ({ tab, q: hand.q, titel: $('titel').textContent, aktiv }));
 if (self.claude?.hot?.ready) self.claude.hot.ready(start); else start(self.claude?.hot?.data);

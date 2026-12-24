@@ -58,6 +58,10 @@ schritt('Elkos und Kabel', 'Binde die 2 Elkos mit Kabelbindern auf ihre Böcke. 
         'Strom: Buchse → Kippschalter → Klemmen → beide Platinen.', 'Daten: ESP32 Pin 33 an SDA, 32 an SCL, 13 an OE. Dazu 3,3 V an VCC und GND an GND.',
         tipp='Achtung beim Elko: Der helle Streifen gehört an GND.')
 z('boden', ['Elko 1', 'Elko 2'])
+schritt('ESP32 mit dem Handy verbinden', 'Stecke den ESP32 mit dem USB-Kabel an den PC und spiele sein Programm auf. Danach blinkt seine kleine Lampe.',
+        'Öffne am Handy die WLAN-Einstellungen und wähle „Roboterhand“. Das Passwort ist „roboterhand“. Fragt das Handy wegen fehlendem Internet, bleib trotzdem verbunden.',
+        'Tippe hier auf „Hand verbinden“, dann auf „Verbinden“ und erlaube den Zugriff auf Geräte im lokalen Netzwerk.', bg='boden', zeig=['ESP32'], app='verbinden',
+        tipp='Das Aufspielen kann Claude machen: Schreib einfach „ESP32 steckt“. Hierher zurück kommst du in der App mit „Bauen“.')
 
 # ------------------------------------------------------------------ 2 Motoren am Tisch
 def modul(i): return dict(halter='Servo-Halter #%d' % i, servo='SG90 #%d' % i, platte='Klemmplatte %02d' % i, horn='Servo-Horn #%d' % i, scheibe='Seilscheibe #%d' % i, schlitten='Spann-Schlitten #%d' % i)
@@ -85,6 +89,7 @@ motor_schritte('Motor einsetzen', ['Schiebe den Motor von außen in den Halter. 
 motor_schritte('Rolle vorbereiten', ['Lege die Mutter von unten in die Rolle.', 'Drücke den Kreuz-Hebel aus der Motor-Tüte darüber. Er deckt die Mutter zu.'], '', m3)
 motor_schritte('Rolle aufstecken', ['Stelle den Motor in der App unter „Motoren“ auf seinen Einbau-Winkel.', 'Stecke die Rolle so auf, dass die Klemm-Schraube nach oben zeigt wie im Bild. Drehe die kleine Schraube aus der Motor-Tüte in die Mitte.'],
                'Der Winkel ist wichtig: Sonst ist der Motor am Ende, bevor der Finger ganz gebeugt ist.', m4)
+SCHRITTE[-1]['app'] = 'motoren'
 
 # ------------------------------------------------------------------ 3 Arm
 K('Achse und Drehplatte', 'Das Rückgrat vom Arm. Vorn heißt: zur Hand. Oben heißt: die offene Seite der Achse.')
@@ -172,7 +177,7 @@ for g, t in (('Zeige', 'Zeigefinger'), ('Mittel', 'Mittelfinger'), ('Ring', 'Rin
     schritt('Schläuche: ' + t, 'Schneide die 6 Schläuche zu und beschrifte beide Enden mit der Motor-Nummer.', 'Stecke jeden vorn in den Kamm und führe ihn durch das Handgelenk bis zu seinem Loch in der Achse.', tipp='Gerade abschneiden, am besten mit einem Cutter-Messer. Ein gequetschtes Ende bremst das Seil.', seile=seil(g), schlauch=1, bg='arm')
 schritt('Schläuche: Daumen und Wölben', 'Lege die 10 Daumen-Schläuche durch das Fenster in der Daumen-Wand. Lass sie außen 3 cm überstehen.', 'Die 2 Schläuche zum Wölben enden in der Hand.', tipp='Lege alles jetzt schon ordentlich. Gleich kommt der Deckel darauf.', seile=seil('D', 'W'), schlauch=1, bg='arm', ohne_kurz=1)
 schritt('Seil „wölben auf“', 'Fädle dieses eine Seil jetzt ein. Seine Hülse sitzt innen in der Hand, an der Klappe.', tipp='Unter dem Deckel kommst du später nicht mehr heran.', seile=[i for i in seil('W') if 'auf' in SEILE[i]['name']], seil=1, bg='arm')
-schritt('Hand-Deckel schließen', 'Zuerst der kleine Deckel: ein bisschen nach vorn halten, dann nach unten drücken.', 'Dann der große: hinten unter die Kante schieben und vorn herunterklappen.', 'Drehe die 4 kurzen Schrauben von der Seite ein.', tipp='Der Deckel muss vor dem Daumen drauf. Eine seiner Schrauben liegt später genau hinter dem Daumen-Fuß.')
+schritt('Hand-Deckel schließen', 'Zuerst der kleine Deckel: ein bisschen nach vorn halten, dann nach unten drücken.', 'Dann der große: hinten unter die Kante schieben und vorn herunterklappen.', 'Drehe die 4 kurzen Schrauben von der Seite ein.', tipp='Der Deckel kommt vor dem Daumen drauf. Eine seiner Schrauben liegt später hinter dem Daumen-Fuß. Durch die Kerbe im Fuß erreichst du sie trotzdem.')
 fuege('arm', 'deck_Klappe', posen=[(0, 0, 0, 0), (0, .3, 0, 0), (0, .3, .3, 0), (0, .6, .3, 0), (0, .6, .6, 0), (0, 12, .6, 0), (0, 40, .6, 0)], zeig=(0, 1, 0), grenze=1.0)
 fuege('arm', 'deck_Haupt', posen=[(0, 0, 0, 0), (0, 0, 0, -5), (0, 0, .4, -5), (0, .4, .4, -5), (0, .4, .4, -8), (0, .4, .8, -8), (0, .8, .8, -8), (0, .8, .8, -14), (0, .8, 1.2, -14), (0, 1.2, 1.2, -14), (0, 1.2, 1.6, -14), (0, 2, 1.6, -14), (0, 2, 2, -14), (0, 10, 2, -14), (0, 40, 2, -14)], punkt=(0, 14.0, 486.0), zeig=(0, 1, 0), grenze=1.2)
 z('arm', S('Deckel', kurz8), 'schraube')
@@ -233,7 +238,7 @@ for h, b in (('Haut unten hinten', [(70, True)]), ('Haut oben hinten', [(70, Fal
     z('h_' + h, h)
     if mu: z('h_' + h, mu, 'mutter')
     fuege('arm', 'h_' + h, d=[(0, 1 if 'unten' in h else -1, 0)]); z('arm', hs(*b), 'schraube')
-schritt('Handrücken-Schalen', 'Setze beide Schalen auf die Hand-Deckel und drehe 5 kurze Schrauben ein.')
+schritt('Handrücken-Schalen', 'Setze beide Schalen auf die Hand-Deckel und drehe 5 kurze Schrauben ein.', tipp='Willst du die Hand später öffnen: Schalen ab, dann die 4 Deckel-Schrauben an der Seite lösen. Der Daumen bleibt dran.')
 for a_ in ('Klappe', 'Haupt'): z('arm', 'Handrücken-Schale ' + a_, d=[(0, 1, 0)])
 z('arm', S('Handrücken-Schalen'), 'schraube')
 schritt('Polster', 'Klebe die 5 weichen Polster auf.', 'An den Fingerkuppen nur mit dünnem doppelseitigem Klebeband, sonst mit flexiblem Sekundenkleber.', tipp='Unter den Kuppen liegen Hülsen. Mit Klebeband kommst du später wieder heran.')

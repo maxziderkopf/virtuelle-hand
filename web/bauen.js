@@ -171,7 +171,7 @@ class Buehne {
 // ---------------------------------------------------------------- Zustand
 const S = D.schritte, fertig = new Set(merk.lies('fertig', [])), name = (n, v) => D.kapitel[S[n].k].name + '|' + S[n].titel + (v ? '|' + v : '');
 const alleNr = n => S[n].varianten ? S[n].varianten.map(v => name(n, v.nr)) : [name(n)], istFertig = n => alleNr(n).every(k => fertig.has(k)), GANZ = S.reduce((a, _, n) => a + alleNr(n).length, 0);
-const wahl = +new URLSearchParams(location.search).get('schritt'); let nr = Math.min(S.length - 1, Math.max(0, (wahl || merk.lies('schritt', 1)) - 1)), motor = merk.lies('motor', 1), buehne;
+const wahl = +new URLSearchParams(location.search).get('schritt'); let nr = wahl ? Math.min(S.length, Math.max(1, wahl)) - 1 : Math.max(0, S.findIndex((_, n) => name(n) === merk.lies('wo'))), motor = merk.lies('motor', 1), buehne;
 try { buehne = new Buehne($('bild')); } catch (e) { $('ladetext').textContent = 'Das 3D-Bild konnte nicht starten. Bitte einen anderen Browser nehmen.'; $('ladebalken').parentNode.remove(); throw e; }
 
 /** Welche Schlaeuche und Seile liegen vor diesem Schritt schon? */
@@ -185,7 +185,7 @@ function straenge(n, s) {
 }
 const RICHTUNG = [.55, .45, 1];
 function zeige(n, sofort) {
-  nr = n; const s0 = S[n], v = s0.varianten?.find(x => x.nr === motor) ?? s0.varianten?.[0], s = v ? { ...s0, ...v } : s0; merk.setz('schritt', n + 1); merk.setz('motor', motor);
+  nr = n; const s0 = S[n], v = s0.varianten?.find(x => x.nr === motor) ?? s0.varianten?.[0], s = v ? { ...s0, ...v } : s0; merk.setz('wo', name(n)); merk.setz('motor', motor);
   const kap = D.kapitel[s0.k], imKap = S.filter(x => x.k === s0.k);
   $('titel').textContent = s0.titel; $('wo').textContent = `${kap.name}, ${imKap.indexOf(s0) + 1} von ${imKap.length}`; document.title = s0.titel + ' – Zusammenbau';
   $('info').textContent = kap.info; $('info').hidden = imKap[0] !== s0;
@@ -202,6 +202,8 @@ function zeige(n, sofort) {
   const inbus = (s.wz ?? []).map(w => 'Inbus ' + w.replace('kugel', ' mm mit Kugelkopf').replace('winkel', ' mm, Winkel-Schlüssel').replace(/([\d])$/, '$1 mm'));
   $('teile').replaceChildren(...[...zahl].map(([k, [f, a, e]]) => li(f, a + ' ×', k, e)), ...inbus.map(w => li(null, '', w))); $('brauchst').hidden = !zahl.size;
   $('text').replaceChildren(...s0.text.map(t => { const l = neu('li'); l.append(neu('span', '', t)); return l; }));
+  $('nochmal').hidden = !s0.varianten && s0.z.every(z => z.schon);
+  $('inapp').hidden = !s0.app; if (s0.app) { $('inapp').href = './?tab=' + s0.app; $('inapp').textContent = { verbinden: 'Hand verbinden', motoren: 'Motoren in der App öffnen' }[s0.app]; }
   $('tipp').hidden = !s0.tipp; $('tipp').replaceChildren(neu('b', '', 'Tipp'), s0.tipp ?? '');
   seilListe(s0);
   $('zurueck').disabled = !n; $('weiter').textContent = v ? (fertig.has(name(n, motor)) ? 'Nächster Motor' : `Motor ${zwei(motor)} fertig`) : n === S.length - 1 ? 'Alles fertig' : 'Fertig, weiter';

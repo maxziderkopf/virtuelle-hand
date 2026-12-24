@@ -8,7 +8,7 @@ Eine steuerbare 3D-Roboterhand im Browser. Sie zeigt eine Hand aus dem 3D-Drucke
 - **Sprache**: zum Beispiel „Faust“ oder „Zeigefinger beugen“
 - **Motoren**: zeigt, welcher Motor gerade was tut
 - **Echte Hand**: verbindet sich über WLAN mit einem ESP32
-- **Bauen**: 3D-Anleitung in 89 Schritten, mit jedem Teil, jeder Schraube und dem passenden Werkzeug
+- **Bauen**: 3D-Anleitung in 90 Schritten, mit jedem Teil, jeder Schraube und dem passenden Werkzeug
 
 Ein Aufpasser verhindert, dass Finger und Daumen zusammenstoßen.
 
@@ -75,6 +75,7 @@ Die Schrift kommt von Google Fonts. Für die Sprache nutzt der Browser seinen ei
 | `web/bau_daten.json`, `web/bau_netze.bin` | Schritte, Teile und Schrauben dafür (vereinfachte Formen, keine Druckdateien), erzeugt in `zusammenbau/` |
 | `web/mp/` | Hand-Erkennung MediaPipe |
 | `web/funk.js` | Verbindung zum ESP32 |
+| `alles_neu.py` | Bringt nach einer Änderung an der Konstruktion die ganze App auf den neuesten Stand und prüft sie: `python -X utf8 alles_neu.py` |
 | `web/sw.js`, `web/manifest.webmanifest` | macht die Seite zur App. Bei jeder Änderung `FASSUNG` in `sw.js` und `app.js` hochzählen |
 | `esp32/roboterhand/` | Programm für den ESP32: `logik.h` (Bewegung und Schutz), `waechter.h` (Aufpasser), `motoren.h` (Platinen). `handdaten.h` kommt aus `node esp32/daten.mjs` |
 
@@ -89,7 +90,7 @@ node test_kamera.mjs
 `esp32/test_logik.cpp` prüft die Rechenlogik des ESP32 auf dem PC (mit g++ übersetzen). `test_esp.mjs` vergleicht sie mit der App und lässt sie alle Gesten, abgebrochene Befehle und Kamera-Bewegungen nachfahren. `test_funk.mjs` spielt App und nachgebauten ESP32 zusammen durch.
 
 `zusammenbau/folge.py` enthält die Reihenfolge und alle Texte der Bauanleitung. `pruefen.py` rechnet nach, ob jedes Teil, jede Schraube und der Inbus-Schlüssel an seinen Platz kommen. `test_bauen.mjs` sucht die besten Blickwinkel und spielt die Seite durch.
-Nach einer Änderung an der Konstruktion: `teile.py neu`, `pruefen.py`, `daten.py`, `node test_bauen.mjs test`.
+Nach einer Änderung an der Konstruktion reicht `python -X utf8 alles_neu.py`: rechnet virtuelle Hand, ESP32-Zahlen und Bauanleitung neu, sucht die Blickwinkel, zählt die Fassung hoch und testet. Fehlt ein neues Teil in `folge.py`, bricht es ab.
 
 `test_browser.mjs` öffnet die ganze Seite in einem unsichtbaren Chrome und spielt ihr eine gezeichnete Hand als Kamera vor.
 

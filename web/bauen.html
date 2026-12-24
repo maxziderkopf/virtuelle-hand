@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zusammenbau der Roboterhand</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f4c5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bilder/symbol-192.png"><link rel="apple-touch-icon" href="bilder/symbol-192.png">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b2a32);--ink:light-dark(#0d2b33,#eaf6f7);--leise:light-dark(#4b6870,#a5c4ca);--feld:light-dark(#dceef0,#164550);--feld2:light-dark(#c3e2e6,#1f5966);--petrol:#0f4c5c;--koralle:#ff5a36;--aktiv:light-dark(#0f4c5c,#7fd6e2);--aufaktiv:light-dark(#ffffff,#07272f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:minmax(0,50%) auto minmax(0,1fr) auto;height:100vh;height:100dvh}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--koralle);outline-offset:2px}[hidden]{display:none!important}
+#buehne{position:relative;background:radial-gradient(120% 90% at 55% 35%,#2b8092 0,#145a6b 45%,#0b3c49 100%);color:#fff;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#buehne::after{content:"";position:absolute;inset:0 0 auto;height:120px;background:linear-gradient(#0b3c49d9,#0b3c4900);pointer-events:none}#kopf,#knoepfe{z-index:1}#laden{z-index:2}
+#kopf{position:absolute;left:16px;top:12px;max-width:calc(100% - 170px);pointer-events:none;text-shadow:0 1px 10px #06303b}
+h1{margin:0;font-weight:800;font-size:clamp(22px,6vw,38px);line-height:1.08;letter-spacing:-.01em;text-wrap:balance}
+#wo{margin:4px 0 0;font-weight:600;font-size:15px;color:#cfe8ec}
+.pille{background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px;font-weight:600;font-size:15px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.pille[aria-pressed=true]{background:#fff;color:#0f4c5c}
+#knoepfe{position:absolute;right:12px;top:12px;display:grid;gap:8px;justify-items:end}
+#nochmal{position:absolute;right:12px;bottom:12px}
+#sagt{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 140px);margin:0;padding:8px 14px;border-radius:14px;background:#06303be0;font-size:15px;line-height:1.3;pointer-events:none}#sagt:empty{display:none}
+#laden{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#0f4c5c;font-weight:600;padding:24px}
+#laden div{width:220px;height:8px;border-radius:4px;background:#ffffff33;overflow:hidden}#laden i{display:block;height:100%;width:0;background:var(--koralle)}
+#stand{height:6px;background:var(--feld2)}#stand i{display:block;height:100%;width:100%;background:var(--koralle);transform:scaleX(0);transform-origin:0 0}
+main{overflow-y:auto;overscroll-behavior:contain}
+section{padding:16px;max-width:640px;margin:auto}
+h2{font-size:18px;font-weight:800;margin:20px 0 8px}h2:first-child{margin-top:0}
+p{margin:0 0 12px}.leise{color:var(--leise);font-size:15px}
+ul,ol{margin:0;padding:0;list-style:none}
+#teile li{display:grid;grid-template-columns:18px 40px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;font-weight:600}#teile b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.farbe{width:18px;height:18px;border-radius:50%;border:2px solid light-dark(#0d2b3340,#ffffff50)}.farbe.eckig{border-radius:4px}
+#text{counter-reset:t}#text li{counter-increment:t;display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;margin-bottom:10px}#text li::before{content:counter(t);font-weight:800;color:var(--leise)}
+#seile{margin-top:20px}.seilnamen li{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:600}#seile .leise{margin:10px 0 0}
+#tipp{background:var(--feld);border-radius:14px;padding:12px 14px;margin:16px 0 0}#tipp b{display:block}
+#motor{background:var(--feld);border-radius:14px;padding:12px 14px;margin:0 0 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px}#motor dt{color:light-dark(#3a5963,#b9d5da)}#motor dd{margin:0;font-weight:600}
+#nummern{position:relative;display:flex;gap:8px;margin:0 -16px 12px;padding:4px 16px;overflow-x:auto;scrollbar-width:thin}#nummern button{flex:0 0 48px;background:var(--feld);border-radius:14px;font-weight:800;padding:0;position:relative;font-variant-numeric:tabular-nums}
+#nummern button[aria-pressed=true]{background:var(--aktiv);color:var(--aufaktiv)}#nummern .ok::after{content:"✓";position:absolute;right:5px;top:1px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--leise);text-align:left;font-size:14px}td,th{padding:7px 6px 7px 0;border-bottom:1px solid var(--feld)}td:first-child{width:24px}td .farbe{display:block;width:16px;height:16px}.r{text-align:right;padding-right:0}td:nth-child(2){font-weight:600}
+#fuss{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--feld);max-width:664px;width:100%;margin:auto}
+.knopf{background:var(--feld);border-radius:14px;padding:0 18px;font-weight:600;min-height:52px}.knopf:disabled{opacity:.45;cursor:default}
+.haupt{background:var(--aktiv);color:var(--aufaktiv);border-radius:14px;font-weight:800;padding:0 20px;min-height:52px;font-size:18px}
+#heim{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+details{border-bottom:1px solid var(--feld)}summary{min-height:52px;display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:12px;align-items:center;font-weight:800;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-3px)}details[open] summary::after{transform:rotate(225deg)}
+summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-numeric:tabular-nums}
+#kapitel details button{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;width:100%;text-align:left;background:none;padding:6px 8px;border-radius:10px;align-items:center}#kapitel button[aria-current]{background:var(--feld);font-weight:600}#kapitel button i{font-style:normal;font-weight:800;color:var(--aktiv)}#kapitel details ul{padding-bottom:10px}
+@media(min-width:820px){body{grid-template:minmax(0,1fr) auto/minmax(0,1fr) 420px;grid-template-areas:"b m" "b f"}#buehne{grid-area:b}#stand{position:fixed;left:0;right:420px;bottom:0;z-index:1;background:#ffffff30}main{grid-area:m}#fuss{grid-area:f}#kopf{left:28px;top:24px}#knoepfe{right:24px;top:24px}#nochmal{right:24px;bottom:28px}#sagt{left:28px;bottom:28px}}
+@media(max-height:480px) and (min-width:600px) and (max-width:819px){body{grid-template:minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr);grid-template-areas:"b m" "b f"}h1{font-size:24px}#buehne{grid-area:b}#stand{display:none}main{grid-area:m}#fuss{grid-area:f}}
+</style>
+</head>
+<body>
+<div id="buehne">
+  <canvas id="bild" aria-label="3D-Bild vom Zusammenbau, mit dem Finger drehen und zoomen"></canvas>
+  <div id="kopf"><h1 id="titel"></h1><p id="wo"></p></div>
+  <div id="knoepfe"><button class="pille" id="uebersicht" type="button" aria-pressed="false">Übersicht</button><button class="pille" id="roentgen" type="button" aria-pressed="false">Durchsichtig</button></div>
+  <p id="sagt" role="status"></p>
+  <button class="pille" id="nochmal" type="button">Nochmal</button>
+  <div id="laden"><span id="ladetext">Die Teile werden geladen</span><div><i id="ladebalken"></i></div></div>
+</div>
+<div id="stand" role="progressbar" aria-label="So viel ist gebaut" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+<main id="inhalt" tabindex="-1">
+  <section id="schritt">
+    <p id="info" class="leise"></p>
+    <div id="nummern" role="group" aria-label="Motor wählen"></div>
+    <dl id="motor"></dl>
+    <h2 id="brauchst">Das brauchst du</h2><ul id="teile"></ul>
+    <h2>So geht es</h2><ol id="text"></ol>
+    <div id="seile"></div>
+    <p id="tipp"></p>
+  </section>
+  <section id="plan" hidden>
+    <p><a class="knopf" id="heim" href="./">Zur Hand zurück</a></p>
+    <p id="planstand"></p>
+    <div id="kapitel"></div>
+    <h2>Werkzeug</h2><p>Inbus 2,5 mm mit Kugelkopf, Inbus 2 mm als Winkel-Schlüssel, Inbus 3 mm, Zange für Quetschhülsen, Seitenschneider, Cutter-Messer, Schutzbrille, Sekundenkleber.</p>
+  </section>
+</main>
+<div id="fuss"><button class="knopf" id="zurueck" type="button">Zurück</button><button class="haupt" id="weiter" type="button">Fertig, weiter</button></div>
+<script type="module" src="bauen.js"></script>
+</body>
+</html>

@@ -25,7 +25,8 @@ h1{margin:0;font-weight:800;font-size:clamp(26px,7vw,46px);line-height:1.05;lett
 #funk{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px 0 14px;font-weight:600;font-size:15px}#funk i{width:11px;height:11px;border-radius:50%;background:#9fb9bf;flex:none}#funk[data-z=an] i{background:#6fe08a}#funk[data-z=sucht] i,#funk[data-z=weg] i{background:#ffc04d}#funk[aria-pressed=true]{background:#fff;color:#0f4c5c}
 #sagt{position:absolute;left:12px;bottom:66px;max-width:min(340px,calc(100% - 120px));margin:0;padding:8px 14px;border-radius:14px;background:#06303be0;color:#fff;font-size:15px;line-height:1.3;pointer-events:none}#sagt:empty{display:none}
 #blick{position:absolute;right:12px;top:12px;display:grid;gap:8px;justify-items:end}
-#blick button{background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px;font-weight:600;font-size:15px}
+#blick button,#blick a{background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px;font-weight:600;font-size:15px}
+#blick a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
 #blick button[aria-pressed=true]{background:#fff;color:#0f4c5c}
 #stopp{position:absolute;right:12px;bottom:12px;width:84px;height:84px;border-radius:50%;background:var(--koralle);color:#2a0a02;font-weight:800;font-size:18px;box-shadow:0 6px 22px #06303b80}
 #stopp:active{transform:scale(.95)}
@@ -67,6 +68,7 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
 .einladung{display:flex;align-items:center;gap:12px;background:var(--feld);border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:16px;font-weight:600}.einladung span{flex:1;line-height:1.25}
 #heim h2{margin-top:24px}#vorrat{margin-top:12px}details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 @media(max-width:340px){.gesten{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:700px) and (orientation:portrait){#blick{grid-template-columns:auto auto}#seite,#ganz{grid-column:1/3}#bauen{grid-area:3/1}#technik{grid-area:3/2}}
 @media(min-width:820px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px}#buehne{grid-row:1/3}nav{grid-column:2}main{grid-column:2}#lage{left:28px;top:24px}#sagt{left:28px;bottom:82px}#funk{left:28px;bottom:28px}#stopp{right:24px;bottom:24px;width:104px;height:104px;font-size:21px}#blick{right:24px;top:24px}}
 @media(max-height:480px) and (min-width:600px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#buehne{grid-row:1/3}nav,main{grid-column:2}}
 </style>
@@ -77,7 +79,7 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
   <div id="lage"><h1 id="titel">Offen</h1></div>
   <p id="sagt" role="status"></p>
   <button id="funk" type="button" data-z="aus" aria-pressed="false"><i></i><span id="funkkurz">Hand verbinden</span></button>
-  <div id="blick"><button id="seite" type="button">Innenseite</button><button id="ganz" type="button" aria-pressed="false">Ganzer Arm</button><button id="technik" type="button" aria-pressed="false">Technik</button></div>
+  <div id="blick"><button id="seite" type="button">Innenseite</button><button id="ganz" type="button" aria-pressed="false">Ganzer Arm</button><button id="technik" type="button" aria-pressed="false">Technik</button><a id="bauen" href="bauen.html">Bauen</a></div>
   <button id="stopp" type="button">Stopp</button>
   <div id="laden"><span id="ladetext">Die Hand wird geladen</span><div><i id="ladebalken"></i></div></div>
 </div>

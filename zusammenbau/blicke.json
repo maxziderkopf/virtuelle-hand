@@ -1,0 +1,632 @@
+{
+"Muttern in die Bodenplatte": {
+"r": [
+0.5,
+-0.82,
+0.29
+]
+},
+"ESP32 einsetzen": {
+"r": [
+0.61,
+0.71,
+0.35
+]
+},
+"Die 2 Motor-Platinen": {
+"r": [
+0.47,
+0.34,
+0.81
+]
+},
+"Strom-Buchse und Klemmen": {
+"r": [
+0,
+0.71,
+0.71
+]
+},
+"Elkos und Kabel": {
+"r": [
+0.3,
+0.94,
+0.17
+]
+},
+"Halter und Spanner": {
+"r": [
+0,
+0.94,
+0.34
+]
+},
+"Motor einsetzen": {
+"r": [
+0.47,
+0.34,
+-0.81
+]
+},
+"Rolle vorbereiten": {
+"r": [
+0,
+-0.82,
+0.57
+]
+},
+"Rolle aufstecken": {
+"r": [
+0.17,
+0.94,
+0.3
+]
+},
+"Muttern in die Achse": {
+"r": [
+0.47,
+0.34,
+0.81
+]
+},
+"Vorderrohr anschrauben": {
+"r": [
+0,
+-0.82,
+0.57
+]
+},
+"Drehplatte anschrauben": {
+"r": [
+0.29,
+-0.82,
+0.5
+]
+},
+"Drehteller anschrauben": {
+"r": [
+0,
+-0.82,
+0.57
+]
+},
+"Haube vorbereiten": {
+"r": [
+0.29,
+-0.82,
+0.5
+]
+},
+"Haube an den Drehteller": {
+"r": [
+0.57,
+-0.82,
+0
+]
+},
+"Großes Zahnrad": {
+"r": [
+0.91,
+-0.42,
+0
+]
+},
+"Sockel-Motoren 23 und 24": {
+"r": [
+0.5,
+-0.82,
+0.29
+]
+},
+"Zahnrad-Schutz": {
+"r": [
+0.29,
+-0.82,
+0.5
+]
+},
+"Kreuz in die Gabel": {
+"r": [
+0.35,
+0.71,
+0.61
+]
+},
+"Handwurzel auf das Kreuz": {
+"r": [
+0.17,
+0.94,
+0.3
+]
+},
+"Seile vom Handgelenk": {
+"r": [
+0,
+0,
+1
+]
+},
+"Zeigefinger: Spitze": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Zeigefinger: Grundglied": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Zeigefinger: Träger": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Mittelfinger: Spitze": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Mittelfinger: Grundglied": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Mittelfinger: Träger": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Ringfinger: Spitze": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Ringfinger: Grundglied": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Ringfinger: Träger": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Kleiner Finger: Spitze": {
+"r": [
+0.81,
+0.34,
+0.47
+]
+},
+"Kleiner Finger: Grundglied": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Kleiner Finger: Träger": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Muttern und erste Schraube": {
+"r": [
+-0.47,
+0.34,
+-0.81
+]
+},
+"Zweite Hälfte einhängen": {
+"r": [
+0.5,
+0,
+-0.87
+]
+},
+"Zeigefinger und Mittelfinger einbauen": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Ringfinger und Kleiner Finger einbauen": {
+"r": [
+-0.5,
+0,
+0.87
+]
+},
+"Muttern in die Hand-Deckel": {
+"r": [
+0,
+0,
+1
+]
+},
+"Hand anschrauben": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Schläuche: Zeigefinger": {
+"r": [
+-0.47,
+0.34,
+-0.81
+]
+},
+"Schläuche: Mittelfinger": {
+"r": [
+-0.47,
+0.34,
+-0.81
+]
+},
+"Schläuche: Ringfinger": {
+"r": [
+-0.47,
+0.34,
+-0.81
+]
+},
+"Schläuche: Kleiner Finger": {
+"r": [
+0,
+0.34,
+-0.94
+],
+"x": 1
+},
+"Schläuche: Daumen und Wölben": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Seil „wölben auf“": {
+"r": [
+0.47,
+0.34,
+-0.81
+]
+},
+"Hand-Deckel schließen": {
+"r": [
+0.87,
+0,
+0.5
+],
+"x": 1
+},
+"Spitze und Grundglied": {
+"r": [
+0.87,
+0,
+0.5
+]
+},
+"Träger und Mittelhand": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Daumen-Fuß": {
+"r": [
+1,
+0,
+0
+]
+},
+"Fuß an die Hand": {
+"r": [
+0.81,
+0.34,
+-0.47
+]
+},
+"Daumen einsetzen": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Seile: Zeigefinger": {
+"r": [
+0,
+-0.42,
+0.91
+],
+"x": 1
+},
+"Seile: Mittelfinger": {
+"r": [
+0,
+0,
+1
+],
+"x": 1
+},
+"Seile: Ringfinger": {
+"r": [
+0,
+0.34,
+0.94
+],
+"x": 1
+},
+"Seile: Kleiner Finger": {
+"r": [
+0,
+-0.82,
+-0.57
+]
+},
+"Seile: Daumen": {
+"r": [
+0.45,
+-0.42,
+0.78
+],
+"x": 1
+},
+"Seil „wölben zu“": {
+"r": [
+-0.91,
+-0.42,
+0
+],
+"x": 1
+},
+"Motor 06": {
+"r": [
+0.61,
+0.71,
+-0.35
+]
+},
+"Motor 10": {
+"r": [
+0.78,
+-0.42,
+-0.45
+]
+},
+"Motor 14": {
+"r": [
+0.78,
+-0.42,
+-0.45
+]
+},
+"Motor 18": {
+"r": [
+0.78,
+-0.42,
+-0.45
+]
+},
+"Motor 22": {
+"r": [
+0.81,
+0.34,
+-0.47
+]
+},
+"Motor 01": {
+"r": [
+-0.5,
+0,
+0.87
+]
+},
+"Motor 03": {
+"r": [
+-0.47,
+0.34,
+0.81
+]
+},
+"Motor 07": {
+"r": [
+-0.47,
+0.34,
+0.81
+]
+},
+"Motor 11": {
+"r": [
+-0.47,
+0.34,
+0.81
+]
+},
+"Motor 15": {
+"r": [
+0,
+0,
+1
+]
+},
+"Motor 19": {
+"r": [
+0,
+0,
+1
+]
+},
+"Motor 02": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Motor 04": {
+"r": [
+0.47,
+0.34,
+0.81
+]
+},
+"Motor 08": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Motor 12": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Motor 16": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Motor 20": {
+"r": [
+0.5,
+0,
+0.87
+]
+},
+"Achsen-Deckel": {
+"r": [
+0.47,
+0.34,
+0.81
+]
+},
+"Motor 05": {
+"r": [
+0.81,
+0.34,
+0.47
+]
+},
+"Motor 09": {
+"r": [
+0.81,
+0.34,
+0.47
+]
+},
+"Motor 13": {
+"r": [
+0.81,
+0.34,
+0.47
+]
+},
+"Motor 17": {
+"r": [
+0.81,
+0.34,
+0.47
+]
+},
+"Motor 21": {
+"r": [
+0.81,
+0.34,
+0.47
+]
+},
+"Kabel nach unten führen": {
+"r": [
+0,
+-0.42,
+0.91
+]
+},
+"Stecken und schließen": {
+"r": [
+0.29,
+-0.82,
+0.5
+]
+},
+"Schale unten hinten": {
+"r": [
+0,
+0,
+1
+]
+},
+"Schale oben hinten": {
+"r": [
+0,
+0.34,
+0.94
+]
+},
+"Schale unten vorn": {
+"r": [
+0,
+0.34,
+-0.94
+]
+},
+"Schale oben vorn": {
+"r": [
+0.47,
+0.34,
+0.81
+]
+},
+"Handrücken-Schalen": {
+"r": [
+0.5,
+0,
+-0.87
+]
+},
+"Polster": {
+"r": [
+0,
+0.34,
+0.94
+]
+},
+"Ärmling am Handgelenk": {
+"r": [
+0,
+0.34,
+0.94
+]
+}
+}

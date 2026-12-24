@@ -6,7 +6,7 @@ import { mal, kehr } from './kern.js';
 const KANTE = Math.cos(38 * Math.PI / 180), KORALLE = 0xff5a36;
 
 /** Netz-Stuecke zu einer Geometrie mit weichen Rundungen und scharfen Kanten verbinden. */
-function form(stuecke, puffer) {
+export function form(stuecke, puffer) {
   const n = stuecke.reduce((s, m) => s + m.i[1], 0), P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint8Array(n * 4), farbe = new T.Color();
   let o = 0;
   for (const m of stuecke) {

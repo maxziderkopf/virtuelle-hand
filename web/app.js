@@ -3,7 +3,7 @@ import { Hand, GESTEN, FOLGEN, FINGER_NAME, befehl, zahl } from './kern.js';
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
 import { Funk, erlaubnis, sauber } from './funk.js';
-const FASSUNG = 3;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
+const FASSUNG = 4;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -149,6 +149,7 @@ function zeigeRichten() {
 // ---------------------------------------------------------------- Blick
 const SEITEN = ['Innenseite', 'Daumenseite', 'Rücken'];
 $('seite').onclick = () => { const s = SEITEN[(SEITEN.indexOf(bild.seite) + 1) % 3]; $('seite').textContent = s; bild.blick(s); };
+if (self.claude) $('bauen').hidden = true;                                 // die Bau-Seite gibt es nur auf der eigenen Webseite
 function ganz(an) { $('ganz').setAttribute('aria-pressed', an); bild.blick(bild.seite, an); }
 $('ganz').onclick = () => ganz(!bild.ganz);
 function technik(an) { $('technik').setAttribute('aria-pressed', an); bild.zeigeTechnik(an); stelle(); }

@@ -37,7 +37,7 @@ Danach läuft die App auch ohne Internet, sogar mit Kamera. Nur die Sprache brau
 
 Platine A (Adresse 0x40) hat Motor 1–12 an Kanal 1–12, Platine B (0x41, Lötbrücke A0 zu) Motor 13–24. Kanal 0 bleibt frei. Die Motoren bekommen ihren eigenen Strom.
 
-In der App stellt man unter „Motoren“, „Motoren einrichten“ jeden Motor einmal ein: Mitte, Weg, Enden und Richtung. Der ESP32 merkt sich das.
+In der App stellt man unter „Motoren“, „Motoren einrichten“ jeden Motor einmal ein: Mitte, Weg, Enden und Richtung. Bei den Motoren, die einen Finger beugen, geht auch „Fester zugreifen“. Der ESP32 merkt sich das.
 
 Das Programm füllt den normalen Speicherplatz zu 98 %. Wird es größer, in der Arduino IDE unter Werkzeuge, „Partition Scheme“ die Einstellung „Huge APP“ wählen.
 

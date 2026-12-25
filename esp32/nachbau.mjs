@@ -5,7 +5,7 @@ export const ERLAUBT = o => o === 'https://maxziderkopf.github.io' || /^http:\/\
 export class Nachbau {
   constructor(logik) {
     this.kern = spawn(logik, ['bruecke'], { stdio: ['pipe', 'pipe', 'inherit'] }); this.post = []; readline.createInterface({ input: this.kern.stdout }).on('line', z => { const o = JSON.parse(z); if (o.kal) { this.kal = o.kal; this.sende(o); } else if (o.us) this.us = o.us; else { this.stand = o; this.stand.e = -55; this.post.shift()?.(); } });
-    this.t0 = Date.now(); this.info = { geraet: 'roboterhand', fassung: 2, anzahl: 21, motoren: 0, heim: '', ip: '' }; this.stumm = false; this.zu = false; this.log = []; this.spur = []; this.netze = ['Mein "Netz" ü', 'Nachbar', 'Nachbar']; this.wlanGut = true; this.anfragen = 0; this.abgelehnt = 0;
+    this.t0 = Date.now(); this.info = { geraet: 'roboterhand', fassung: 3, anzahl: 21, motoren: 0, heim: '', ip: '' }; this.stumm = false; this.zu = false; this.log = []; this.spur = []; this.netze = ['Mein "Netz" ü', 'Nachbar', 'Nachbar']; this.wlanGut = true; this.anfragen = 0; this.abgelehnt = 0;
     this.server = http.createServer((q, a) => {
       if (this.stumm) return; this.anfragen++; const o = q.headers.origin, k = { 'cache-control': 'no-store', 'content-type': this.fremd ? 'text/html' : 'application/json' }; if (ERLAUBT(o)) k['access-control-allow-origin'] = o;
       a.writeHead(200, k); a.end(this.fremd ? '<h1>Router</h1>' : JSON.stringify(this.info));

@@ -3,7 +3,7 @@ import { Hand, GESTEN, FOLGEN, FINGER_NAME, befehl, zahl } from './kern.js';
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
 import { Funk, erlaubnis, sauber } from './funk.js';
-const FASSUNG = 9;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
+const FASSUNG = 10;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -112,12 +112,12 @@ function waehle(nr) {
 function motorWerte() { hand.motorWinkel().forEach((w, k) => { const t = Math.round(w) + '°'; if (zeilen[k].o.textContent !== t) { zeilen[k].o.textContent = t; zeilen[k].i.style.setProperty('--w', w / 180); } }); }
 
 // ---------------------------------------------------------------- Motoren einrichten (nur mit der echten Hand)
-const NORMAL = [1500, 1000, 0, 0, 1800], BRAUCHT = hand.motoren.map((m, i) => {          // kleinster und groesster Winkel, den dieser Platz braucht
+const NORMAL = [1500, 1000, 0, 0, 1800, 0], BRAUCHT = hand.motoren.map((m, i) => {          // kleinster und groesster Winkel, den dieser Platz braucht
   let von = 180, bis = 0; const b = hand.bew[m.id], c = m.mit && hand.bew[m.mit], q = Object.fromEntries(hand.ids.map(k => [k, 0]));
   for (let u = 0; u <= 20; u++) for (let v = 0; v <= (c ? 20 : 0); v++) { q[m.id] = b.von + (b.bis - b.von) * u / 20; if (c) q[m.mit] = c.von + (c.bis - c.von) * v / 20; const w = hand.motorWinkel(q)[i]; von = Math.min(von, w); bis = Math.max(bis, w); }
   return [von, bis];
 });
-const grad = w => Math.round(w) + '°';
+const grad = w => Math.round(w) + '°', enden = k => k[2] ? [180 - k[4] / 10, 180 - k[3] / 10] : [k[3] / 10, k[4] / 10];   // Enden in den Winkeln dieser Seite: Andersherum zaehlt der Motor von der anderen Seite
 function richteMotor(nr) {
   kameraAus(); hand.stopp(); markiere(''); const m = hand.motoren[nr - 1]; $('richten').offen = true; $('richten').hidden = false; zeilen[nr - 1].b.after($('richten'));
   $('rname').textContent = `Motor ${nr}: ${zeilen[nr - 1].b.querySelector('span').textContent}`; fahre(nr, m.einbau_grad); zeilen[nr - 1].b.scrollIntoView({ block: 'start' });
@@ -129,8 +129,9 @@ function zeigeRichten() {
   $('richttext').textContent = !an ? 'Zum Einrichten der echten Motoren zuerst unten links auf „Hand verbinden“ tippen.' : !funk.info.motoren ? 'Der ESP32 findet noch keine Motor-Platine. Du kannst dir alles ansehen, es dreht sich aber nichts.' : offen ? 'Es dreht sich immer nur der gewählte Motor. Am besten ist sein Seil dabei noch ab.' : 'Hier stellst du jeden echten Motor einmal richtig ein.';
   if (offen && !funk.richtet) { $('richten').offen = false; $('richten').hidden = true; $('richtstart').textContent = 'Motoren einrichten'; return; }
   if (!offen) return;
-  const { motor, winkel } = funk.richtet, k = funk.kal[motor - 1], [a, b] = BRAUCHT[motor - 1], von = k[3] / 10, bis = k[4] / 10, passt = von <= a + 1 && bis >= b - 1, ganz = von === 0 && bis === 180;
+  const { motor, winkel } = funk.richtet, k = funk.kal[motor - 1], [a, b] = BRAUCHT[motor - 1], [von, bis] = enden(k), passt = von <= a + 1 && bis >= b - 1, ganz = von === 0 && bis === 180;
   $('rwinkel').textContent = grad(winkel); $('rmitte').textContent = k[0] + ' µs'; $('rweg').textContent = Math.round(k[1] / 10) + ' %'; $('rum').checked = !!k[2]; for (const e of alleKinder($('richten'), '[data-w]')) e.classList.toggle('an', +e.dataset.w === winkel); $('reinbau').classList.toggle('an', winkel === hand.motoren[motor - 1].einbau_grad); $('reinbau').textContent = `Einbau-Stellung: ${grad(hand.motoren[motor - 1].einbau_grad)}`;
+  $('rkraft').hidden = !/_[gv]$/.test(hand.motoren[motor - 1].id); $('rmehr').textContent = k[5] ? '+' + grad(k[5] / 10) : 'aus';
   $('rprobe').textContent = `Dieser Platz braucht ${grad(a)} bis ${grad(b)}. ` + (ganz ? 'Fahr beide Enden an. Bleibt er vorher stehen oder brummt er, geh in kleinen Schritten zurück, bis er still ist, und tippe auf das passende Ende.' : passt ? `Er schafft ${grad(von)} bis ${grad(bis)}. Das reicht.` : `Er schafft nur ${grad(von)} bis ${grad(bis)}. Das reicht hier nicht. Nimm hier einen anderen Motor und diesen für einen Platz, der weniger braucht.`); $('rprobe').dataset.gut = ganz ? '' : passt;
 }
 {
@@ -140,8 +141,9 @@ function zeigeRichten() {
   for (const d of [-10, -1, 1, 10]) { const b = neu('button', 'knopf', (d < 0 ? '−' : '+') + Math.abs(d) + '°'); b.onclick = () => jetzt() && fahre(jetzt().motor, Math.round(jetzt().winkel) + d); $('rfein').append(b); }
   $('reinbau').onclick = () => jetzt() && fahre(jetzt().motor, hand.motoren[jetzt().motor - 1].einbau_grad);
   $('mminus').onclick = () => setz(0, x => x - 5, 1000, 2000); $('mplus').onclick = () => setz(0, x => x + 5, 1000, 2000); $('wminus').onclick = () => setz(1, x => x - 10, 700, 1400); $('wplus').onclick = () => setz(1, x => x + 10, 700, 1400);
+  const fester = d => jetzt() && setz(5, x => x + d, 0, Math.max(0, Math.min(200, Math.floor(enden(k())[1] - BRAUCHT[jetzt().motor - 1][1]) * 10))); $('kminus').onclick = () => fester(-20); $('kplus').onclick = () => fester(20);   // nur bis zum Ende dieses Motors
   $('rum').onchange = () => setz(2, () => +$('rum').checked, 0, 1);
-  $('runten').onclick = () => jetzt() && setz(3, () => Math.round(jetzt().winkel * 10), 0, k()[4] - 100); $('roben').onclick = () => jetzt() && setz(4, () => Math.round(jetzt().winkel * 10), k()[3] + 100, 1800);
+  const ende = oben => { if (!jetzt()) return; const n = k(), w = Math.round(jetzt().winkel * 10), x = n[2] ? 1800 - w : w; if (oben !== !!n[2]) setz(4, () => x, n[3] + 100, 1800); else setz(3, () => x, 0, n[4] - 100); }; $('runten').onclick = () => ende(false); $('roben').onclick = () => ende(true);
   $('rneu').onclick = () => { if (!jetzt()) return; funk.stelleEin(jetzt().motor, [...NORMAL]); zeigeRichten(); };
   $('rweiter').onclick = () => jetzt() && waehle(jetzt().motor % 24 + 1); $('rfertig').onclick = () => { waehle(0); richteAus(); };
 }

@@ -29,7 +29,7 @@ export class Funk {
     Object.assign(this, { ids, merk, uebernimm, neu, gesperrt }); this.zustand = 'aus'; this.grund = ''; this.info = {}; this.netze = null; this.wlan = ''; this.ms = null; this.empfang = 0; this.hand = '';
     this.ws = null; this.lauf = 0; this.nr = 0; this.zeiten = new Map(); this.zuletzt = 0; this.frei = false; this.abgleich = false;
     this.war = null; this.weg = []; this.vorher = 0;                       // zuletzt geschickte Stellung, Weg seitdem [{ ms, q }], Zeit des letzten Bilds
-    this.losSeit = 0; this.kal = null; this.richtet = null;                // Einstellungen der 24 Motoren [mitte, weg, umgekehrt, von, bis]; beim Einrichten { motor, winkel }
+    this.losSeit = 0; this.kal = null; this.richtet = null;                // Einstellungen der 24 Motoren [mitte, weg, umgekehrt, von, bis, mehr]; beim Einrichten { motor, winkel }
   }
   get an() { return this.zustand === 'an'; }
   _setz(z, grund = '') { this.zustand = z; this.grund = grund; this.neu(); }
@@ -60,7 +60,7 @@ export class Funk {
   }
   async _einmal(ich, selbst, ms) {
     const { a, i } = await this._suche(selbst, ms); if (ich !== this.lauf) return;
-    if (i.fassung !== 2 || i.anzahl !== this.ids.length) { this.info = i; return this._setz('aus', 'fassung'); }
+    if (i.fassung !== 3 || i.anzahl !== this.ids.length) { this.info = i; return this._setz('aus', 'fassung'); }
     const ws = await this._oeffne(VON_SELBST.test(a) ? a : i.ip || a); if (ich !== this.lauf) return ws.close();
     this.ws = ws; this.merk.setz('adresse', a); this.merk.setz('verbunden', true); this._vorstellung(i); this.frei = false; this.abgleich = true; this.zeiten.clear(); this.war = null; this.weg = []; this.losSeit = 0; this.richtet = null; this.kal = null; this.ms = null; this.gehoert = performance.now();
     ws.onmessage = e => { if (ws === this.ws) this._lies(e.data); }; ws.onclose = () => { if (ws === this.ws) this._verloren(); }; this._setz('an'); this._schick('G');

@@ -5,12 +5,12 @@
 //   L                    los: ab jetzt Stellungen annehmen
 //   S                    Stopp: sofort anhalten, Motoren loslassen, bis wieder L kommt
 //   E <motor> <winkel>   Einrichten: nur dieser Motor (1-24) faehrt auf diesen Winkel (Zehntel Grad, 0-1800). Alle 0,3 s wiederholen
-//   K <motor> <mitte> <weg> <umgekehrt> <von> <bis>   Einstellung: Mitte in us, Weg in us je 100 Grad, 0/1, kleinster und groesster Winkel in Zehntel Grad
+//   K <motor> <mitte> <weg> <umgekehrt> <von> <bis> <mehr>   Einstellung: Mitte in us, Weg in us je 100 Grad, 0/1, kleinster und groesster Winkel, mehr Zug beim Beugen (Zehntel Grad)
 //   G                    Einstellungen abfragen          F   Einrichten fertig
 //   N                    WLANs in der Naehe suchen
 //   W\t<Name>\t<Passwort>  ins Heim-WLAN gehen          V   Heim-WLAN vergessen
 // ESP32 -> App (JSON):  {"nr":..,"z":"folgt","q":[21 Zahlen in Zehntel],"e":<Empfang in dBm>,"p":<gefundene Platinen>,"an":<Motoren mit Signal>,"w":"<Teil Teil>"}
-//                       {"kal":[[mitte,weg,umgekehrt,von,bis], ... 24-mal]}
+//                       {"kal":[[mitte,weg,umgekehrt,von,bis,mehr], ... 24-mal]}
 #pragma once
 #include <cstdint>
 #include <cstdio>
@@ -32,7 +32,7 @@ static const float MOTOR_MAX = 450;                          // Grad je Sekunde,
 static const float ENG = -0.3f;                              // mm: die App haelt 0,25 mm Luft, der ESP32 greift erst ein, wenn die ganz weg ist
 static const float STROM_MAX = 7;                            // Ampere fuer alle Motoren, geschaetzt: 0,15 A je bewegtem Motor + bis 0,4 A nach Tempo
 
-struct Kal { int16_t mitte = 1500, weg = 1000, um = 0, von = 0, bis = 1800; };          // Impuls bei 90 Grad, us je 100 Grad, Richtung, Grenzen in Zehntel Grad
+struct Kal { int16_t mitte = 1500, weg = 1000, um = 0, von = 0, bis = 1800, mehr = 0; };   // Impuls bei 90 Grad, us je 100 Grad, Richtung, Grenzen in Zehntel Grad, so viel weiter ganz gebeugt
 
 static float kurve(const float* k, float t) { const float x = (t < 0 ? 0 : t > 1 ? 1 : t) * 10; const int i = x >= 9 ? 9 : (int)x; return k[i] + (k[i + 1] - k[i]) * (x - i); }
 /** Winkel jedes Motors (0-180) zu einer Stellung, samt Mitnahme: Beugt der Finger unten, dreht der Motor fuer vorn mit. */
@@ -43,6 +43,8 @@ static void motorWinkel(const float* q, float* w) {
     w[i] = x < 0 ? 0 : x > 180 ? 180 : x;
   }
 }
+/** Unter Last geben Schlauch und Seil nach. Auf Wunsch zieht der Motor darum beim Beugen weiter: gestreckt gar nicht, halb gebeugt kaum (damit nichts anstoesst), ganz gebeugt voll. */
+static float fester(const Motor& m, const Kal& k, float w) { const float t = BEWEGUNG[m.bew].beugt ? (w - m.basis) / (m.spanne + m.mitnahme) : 0; return w + k.mehr / 10.0f * t * t; }
 static uint16_t impuls(const Kal& k, float w) {               // Winkel -> Impuls in us
   if (k.um) w = 180 - w;
   if (w < k.von / 10.0f) w = k.von / 10.0f;
@@ -107,9 +109,9 @@ struct HandLogik {
       zuletzt = t; if (zustand != RICHTET) { schlafen(); werde(RICHTET, t); }
       eSoll = z[1] / 10.0f; if (einer != z[0] - 1) { einer = z[0] - 1; eIst = eSoll; } return true;
     }
-    if (s[0] == 'K' && zahlen(s + 1, z, 6)) {
-      if (z[0] < 1 || z[0] > MOTOREN || z[1] < 1000 || z[1] > 2000 || z[2] < 700 || z[2] > 1400 || z[3] < 0 || z[3] > 1 || z[4] < 0 || z[5] > 1800 || z[5] - z[4] < 100) return false;
-      Kal& k = kal[z[0] - 1]; k.mitte = z[1]; k.weg = z[2]; k.um = z[3]; k.von = z[4]; k.bis = z[5]; kalNeu = true; zuletzt = t; return true;
+    if (s[0] == 'K' && zahlen(s + 1, z, 7)) {
+      if (z[0] < 1 || z[0] > MOTOREN || z[1] < 1000 || z[1] > 2000 || z[2] < 700 || z[2] > 1400 || z[3] < 0 || z[3] > 1 || z[4] < 0 || z[5] > 1800 || z[5] - z[4] < 100 || z[6] < 0 || z[6] > 200) return false;
+      Kal& k = kal[z[0] - 1]; k.mitte = z[1]; k.weg = z[2]; k.um = z[3]; k.von = z[4]; k.bis = z[5]; k.mehr = z[6]; kalNeu = true; zuletzt = t; return true;
     }
     return false;
   }
@@ -162,7 +164,7 @@ struct HandLogik {
   /** Impuls je Motor in us, 0 = kein Signal, der Motor laesst los. */
   void impulse(uint16_t* us) const {
     float q[ANZAHL], w[MOTOREN]; gestellt(q); motorWinkel(q, w);
-    for (int i = 0; i < MOTOREN; i++) us[i] = zustand == RICHTET ? (i == einer ? impuls(kal[i], eIst) : 0) : i < wach ? impuls(kal[i], w[i]) : 0;
+    for (int i = 0; i < MOTOREN; i++) us[i] = zustand == RICHTET ? (i == einer ? impuls(kal[i], eIst) : 0) : i < wach ? impuls(kal[i], fester(MOTOR[i], kal[i], w[i])) : 0;
   }
   bool steht(uint32_t t) const { return !faehrt && !weg.n && !roh.n && t - bewegt > 3000; }
 
@@ -176,7 +178,7 @@ struct HandLogik {
   }
   int kalText(char* b, size_t gross) const {
     int n = snprintf(b, gross, "{\"kal\":[");
-    for (int i = 0; i < MOTOREN && n < (int)gross; i++) n += snprintf(b + n, gross - n, "%s[%d,%d,%d,%d,%d]", i ? "," : "", kal[i].mitte, kal[i].weg, kal[i].um, kal[i].von, kal[i].bis);
+    for (int i = 0; i < MOTOREN && n < (int)gross; i++) n += snprintf(b + n, gross - n, "%s[%d,%d,%d,%d,%d,%d]", i ? "," : "", kal[i].mitte, kal[i].weg, kal[i].um, kal[i].von, kal[i].bis, kal[i].mehr);
     if (n < (int)gross) n += snprintf(b + n, gross - n, "]}");
     return n < (int)gross ? n : -1;
   }

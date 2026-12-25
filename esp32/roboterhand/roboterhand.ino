@@ -48,7 +48,7 @@ static void sende(const char* s) {
 static void vorstellung(char* b, size_t gross) {
   char n[80] = "\"\""; String ip;
   if (WiFi.status() == WL_CONNECTED) { jsonText(n, sizeof n, WiFi.SSID().c_str()); ip = WiFi.localIP().toString(); }
-  snprintf(b, gross, "{\"geraet\":\"roboterhand\",\"fassung\":2,\"anzahl\":%d,\"motoren\":%d,\"heim\":%s,\"ip\":\"%s\"}", ANZAHL, ((hand.platinen & 1) + (hand.platinen >> 1)) * 12, n, ip.c_str());
+  snprintf(b, gross, "{\"geraet\":\"roboterhand\",\"fassung\":3,\"anzahl\":%d,\"motoren\":%d,\"heim\":%s,\"ip\":\"%s\"}", ANZAHL, ((hand.platinen & 1) + (hand.platinen >> 1)) * 12, n, ip.c_str());
 }
 
 // ------------------------------------------------------------------ Server

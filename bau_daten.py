@@ -28,7 +28,7 @@ def rz(g):
 
 
 # Bewegungen: id -> (Name, von, bis, Einheit, Motor-Name in der Steuer-Tabelle)
-BEW = {'dreh': ('Unterarm drehen', -90, 90, '°'), 'hgb': ('Handgelenk beugen', -60, 60, '°'), 'hgs': ('Handgelenk seitlich', -25, 25, '°'), 'wo': ('Handfläche wölben', 0, 20, '°')}
+BEW = {'dreh': ('Unterarm drehen', -90, 90, '°'), 'hgb': ('Handgelenk beugen', -HG.NUTZ, HG.NUTZ, '°'), 'hgs': ('Handgelenk seitlich', -25, 25, '°'), 'wo': ('Handfläche wölben', 0, 20, '°')}
 for n in FINGER:
     a = {'Zeige': 'Zeigefinger', 'Mittel': 'Mittelfinger', 'Ring': 'Ringfinger', 'Klein': 'Kleiner Finger'}[n]
     BEW[n + '_g'] = (a + ' unten beugen', 0, 90, '°')
@@ -217,14 +217,16 @@ def main():
         assert len(v) < 65536
         print('  %-11s %-14s %6d Dreiecke' % (gl, nm[:14], len(t)), flush=True)
         netze.append(dict(glied=gl, name=nm, farbe=f, ebene=e, lo=[round(float(x), 4) for x in lo], sk=sk, v=[anhaengen(q), len(v)], i=[anhaengen(t.astype(np.uint16)), int(t.size)]))
-    # Motor-Bausteine (22 mal gleich) im Modul-Rahmen
+    # Motor-Bausteine (22 mal gleich, nur 4 Rollen haben eine flachere Rille) im Modul-Rahmen
     Lm = U.modul_lokal()
     mods = [(MH @ m4(m['M'])).round(5).tolist() for m in U.lade()]
-    for nm, k, f, z in (('SG90', 'Servo', (40, 90, 200), 300), ('Halter', 'Halter', (92, 100, 116), 900), ('Scheibe', 'Scheibe', (242, 168, 55), 700)):
+    for nm, k, f, z in (('SG90', 'Servo', (40, 90, 200), 300), ('Halter', 'Halter', (92, 100, 116), 900), ('Scheibe', 'Scheibe', (242, 168, 55), 700), ('ScheibeG', 'ScheibeG', (242, 168, 55), 700)):
         v, t = netz(Lm[k], z)
         lo, sk = v.min(0), float((v.max(0) - v.min(0)).max() / 65000)
         netze.append(dict(glied='motor', name=nm, farbe=list(f), ebene='technik', lo=[float(x) for x in lo], sk=sk,
                           v=[anhaengen(np.round((v - lo) / sk).astype(np.uint16)), len(v)], i=[anhaengen(t.astype(np.uint16)), int(t.size)]))
+        if nm.startswith('Scheibe'):
+            netze[-1]['nur'] = [i for i, m in enumerate(U.lade()) if (U.r_rille(m['rolle'][0]) > U.R_RILLE) == (nm == 'ScheibeG')]
     # Gelenke
     glieder = []
     for g, (el, bs) in KETTE.items():

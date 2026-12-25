@@ -40,7 +40,7 @@ def duenn(P, tol=0.12):
 
 
 # ------------------------------------------------------------------ Namen
-UM = {'SG90 Sockel': 'Motor SG90 (Sockel)', 'SG90': 'Motor SG90', 'Servo-Horn': 'Kreuz-Hebel', 'Seilscheibe': 'Rolle', 'Spann-Schlitten': 'Schlitten', 'Servo-Halter': 'Motor-Halter', 'PCA9685 1': 'Platine A (PCA9685)',
+UM = {'SG90 Sockel': 'Motor SG90 (Sockel)', 'SG90': 'Motor SG90', 'Servo-Horn': 'Kreuz-Hebel', 'Seilscheibe': 'Rolle', 'Seilscheibe groß': 'Rolle mit G', 'Spann-Schlitten': 'Schlitten', 'Servo-Halter': 'Motor-Halter', 'PCA9685 1': 'Platine A (PCA9685)',
       'PCA9685 2': 'Platine B (PCA9685)', 'Wago': 'Hebel-Klemmen (Wago)', 'Buchse': 'Strom-Buchse', 'Elko 1': 'Elko 1000 µF', 'Elko 2': 'Elko 1000 µF', 'Schalter': 'Kippschalter', 'Drehteller Blech oben': 'Drehteller: oberes Blech',
       'Drehteller Blech unten': 'Drehteller: unteres Blech', 'Drehteller Kugelring': 'Drehteller: Kugelring', 'Haut-Manschette (Stoff)': 'Stoff-Ärmling', 'Kabelbinder Unterarm': 'Kabelbinder', 'Kabelbinder Handwurzel': 'Kabelbinder',
       'Hauptrad': 'Großes Zahnrad', 'Servo-Rad': 'Kleines Zahnrad', 'Haube': 'Sockel-Haube'}

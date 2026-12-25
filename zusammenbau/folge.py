@@ -64,7 +64,9 @@ schritt('ESP32 mit dem Handy verbinden', 'Stecke den ESP32 mit dem USB-Kabel an 
         tipp='Das Aufspielen kann Claude machen: Schreib einfach „ESP32 steckt“. Hierher zurück kommst du in der App mit „Bauen“.')
 
 # ------------------------------------------------------------------ 2 Motoren am Tisch
-def modul(i): return dict(halter='Servo-Halter #%d' % i, servo='SG90 #%d' % i, platte='Klemmplatte %02d' % i, horn='Servo-Horn #%d' % i, scheibe='Seilscheibe #%d' % i, schlitten='Spann-Schlitten #%d' % i)
+GROSS = [i for i in range(1, 23) if MODS[i - 1]['rolle'].endswith(' Glieder')]; KLEIN = [i for i in range(1, 23) if i not in GROSS]      # die 4 mit dem G haben eine flachere Rille
+def scheibe(i): return 'Seilscheibe groß #%d' % (GROSS.index(i) + 1) if i in GROSS else 'Seilscheibe #%d' % (KLEIN.index(i) + 1)
+def modul(i): return dict(halter='Servo-Halter #%d' % i, servo='SG90 #%d' % i, platte='Klemmplatte %02d' % i, horn='Servo-Horn #%d' % i, scheibe=scheibe(i), schlitten='Spann-Schlitten #%d' % i)
 def richt(i, k): return tuple(float(x) for x in MODS[i - 1]['M'][:3, 'xyz'.index(k[1])] * (1 if k[0] == '+' else -1))
 K('22 Motoren am Tisch', 'Diese 4 Schritte machst du für jeden Motor. Tippe seine Nummer an.')
 def motor_schritte(titel, texte, tipp, tu):
@@ -86,7 +88,8 @@ motor_schritte('Halter und Spanner', ['Lege die Spann-Schraube von der Seite in 
                'Die Schraube nur locker eindrehen. Mit ihr spannst du später das Seil nach.', m1)
 motor_schritte('Motor einsetzen', ['Schiebe den Motor von außen in den Halter. Das Kabel kommt in den Kabel-Schlitz.', 'Lege die Klemmplatte mit der richtigen Nummer darauf.'],
                'Klebe die Platte mit einem Stück Klebeband fest, bis der Motor am Arm sitzt. Die 2 langen Schrauben kommen erst dann.', m2)
-motor_schritte('Rolle vorbereiten', ['Lege die Mutter von unten in die Rolle.', 'Drücke den Kreuz-Hebel aus der Motor-Tüte darüber. Er deckt die Mutter zu.'], '', m3)
+motor_schritte('Rolle vorbereiten', ['Lege die Mutter von unten in die Rolle.', 'Drücke den Kreuz-Hebel aus der Motor-Tüte darüber. Er deckt die Mutter zu.'],
+               'Die 4 Rollen mit dem G gehören zu den Motoren %s und %02d. Ihre Rille ist flacher, damit ziehen sie mehr Seil.' % (', '.join('%02d' % i for i in GROSS[:-1]), GROSS[-1]), m3)
 motor_schritte('Rolle aufstecken', ['Stelle den Motor in der App unter „Motoren“ auf seinen Einbau-Winkel.', 'Stecke die Rolle so auf, dass die Klemm-Schraube nach oben zeigt wie im Bild. Drehe die kleine Schraube aus der Motor-Tüte in die Mitte.'],
                'Der Winkel ist wichtig: Sonst ist der Motor am Ende, bevor der Finger ganz gebeugt ist.', m4)
 SCHRITTE[-1]['app'] = 'motoren'
@@ -133,7 +136,7 @@ if g_: z('arm', g_, 'mutter')
 fuege('arm', 'kreuz', d=[(0, 0, 1)]); z('arm', S('Achse beugen'), 'schraube')
 schritt('Handwurzel auf das Kreuz', 'Lege die 4 Muttern hinten in die Handwurzel.', 'Setze sie auf das Kreuz und drehe die anderen 2 M4-Schrauben ein.')
 z('wurzel', 'Handwurzel'); z('wurzel', M('an Handwurzel'), 'mutter'); fuege('arm', 'wurzel', d=[(0, 0, 1)]); z('arm', S('Achse seitlich'), 'schraube')
-schritt('Seile vom Handgelenk', 'Stecke die 8 Schläuche von innen in ihre Sitze.', 'Fädle die 8 Seile von vorn ein, bis die Hülse am Absatz anliegt.', 'Ziehe jetzt schon den Stoff-Ärmling über den Arm und schiebe ihn weit nach hinten.', tipp='Das geht nur jetzt: Sitzt die Hand einmal drauf, kommst du hier nicht mehr hin.', seile=seil('HG'), schlauch=1, seil=1, bg='arm')
+schritt('Seile vom Handgelenk', 'Stecke die 8 Schläuche von innen in ihre Sitze.', 'Fädle die 8 Seile von vorn ein, bis die Hülse am Absatz anliegt.', 'Ziehe jetzt schon den Stoff-Ärmling über den Arm und schiebe ihn weit nach hinten.', tipp='Das geht nur jetzt: Sitzt die Hand einmal drauf, kommst du hier nicht mehr hin. Die 4 Schläuche zum Kreuz liegen mit Absicht in einem Bogen. Kürze sie nicht.', seile=seil('HG'), schlauch=1, seil=1, bg='arm')
 
 # ------------------------------------------------------------------ 6 Finger
 K('Vier Finger', 'Jeder Finger besteht aus 3 Gliedern und einem Träger. Alle 4 gehen gleich.')
@@ -174,8 +177,8 @@ K('Hand und Schläuche', 'Die Schläuche führen die Seile vom Finger bis zum Mo
 schritt('Hand anschrauben', 'Setze die offene Hand auf die Handwurzel. Drehe die 4 Schrauben von innen ein.', tipp='An 2 Schrauben kommst du durch das Fenster in der Seitenwand.')
 fuege('arm', 'hand', d=[(0, 0, 1)]); z('arm', S('an Handwurzel'), 'schraube')
 for g, t in (('Zeige', 'Zeigefinger'), ('Mittel', 'Mittelfinger'), ('Ring', 'Ringfinger'), ('Klein', 'Kleiner Finger')):
-    schritt('Schläuche: ' + t, 'Schneide die 6 Schläuche zu und beschrifte beide Enden mit der Motor-Nummer.', 'Stecke jeden vorn in den Kamm und führe ihn durch das Handgelenk bis zu seinem Loch in der Achse.', tipp='Gerade abschneiden, am besten mit einem Cutter-Messer. Ein gequetschtes Ende bremst das Seil.', seile=seil(g), schlauch=1, bg='arm')
-schritt('Schläuche: Daumen und Wölben', 'Der Daumen bekommt 10 Schläuche: 8 durch das Fenster in der Daumen-Wand, die 2 zum Schwenken durch die Löcher daneben. Lass alle außen 3 cm überstehen.', 'Die 2 Schläuche zum Wölben enden in der Hand.', tipp='Lege alles jetzt schon ordentlich. Gleich kommt der Deckel darauf.', seile=seil('D', 'W'), schlauch=1, bg='arm', ohne_kurz=1)
+    schritt('Schläuche: ' + t, 'Schneide die 6 Schläuche auf 2 mm genau zu und beschrifte beide Enden mit der Motor-Nummer.', 'Stecke jeden vorn in den Kamm und führe ihn durch das Handgelenk bis zu seinem Loch in der Achse.', tipp='Die Schläuche sind mit Absicht etwas länger und liegen in einem leichten Bogen. Zu kurze machen das Handgelenk steif. Schneide gerade ab, ein gequetschtes Ende bremst das Seil.', seile=seil(g), schlauch=1, bg='arm')
+schritt('Schläuche: Daumen und Wölben', 'Der Daumen bekommt 10 Schläuche: 8 durch das Fenster in der Daumen-Wand, die 2 zum Schwenken durch die Löcher daneben. Lass alle außen 3 cm überstehen.', 'Die 2 Schläuche zum Wölben enden in der Hand.', 'Bewege das Handgelenk ein paar Mal in alle Richtungen. Dabei rutschen die Schläuche von selbst in ihre Lage.', tipp='Geht das Handgelenk schwer, ist ein Schlauch zu kurz oder hängt fest. Lege alles ordentlich, gleich kommt der Deckel darauf.', seile=seil('D', 'W'), schlauch=1, bg='arm', ohne_kurz=1)
 schritt('Seil „wölben auf“', 'Fädle dieses eine Seil jetzt ein. Seine Hülse sitzt innen in der Hand, an der Klappe.', tipp='Unter dem Deckel kommst du später nicht mehr heran.', seile=[i for i in seil('W') if 'auf' in SEILE[i]['name']], seil=1, bg='arm')
 schritt('Hand-Deckel schließen', 'Zuerst der kleine Deckel: ein bisschen nach vorn halten, dann nach unten drücken.', 'Dann der große: hinten unter die Kante schieben und vorn herunterklappen.', 'Drehe die 4 kurzen Schrauben von der Seite ein.', tipp='Der Deckel kommt vor dem Daumen drauf. Eine seiner Schrauben liegt später hinter dem Daumen-Fuß. Durch die Kerbe im Fuß erreichst du sie trotzdem.')
 fuege('arm', 'deck_Klappe', posen=[(0, 0, 0, 0), (0, .3, 0, 0), (0, .3, .3, 0), (0, .6, .3, 0), (0, .6, .6, 0), (0, 12, .6, 0), (0, 40, .6, 0)], zeig=(0, 1, 0), grenze=1.0)

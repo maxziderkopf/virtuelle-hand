@@ -20,3 +20,4 @@ for (let i = 0; i < 60; i++) {
 }
 console.log(`Teil ${teil}: ${n} Wechsel, laengster ${lang.toFixed(1)} s, Selbsthelfer ${hilfen} mal, Einzel-Befehle am Hindernis gestoppt ${halb}, schnellste Bewegung ${sprung.toFixed(2)} x erlaubt, ${sprung > 1.05 ? 'FEHLER Sprung, ' : ''}` + (schlecht.length ? schlecht.length + ' FEHLER\n   ' + schlecht.slice(0, 12).join('\n   ') : 'alle gut'));
 if (process.env.SPUR) fs.writeFileSync(process.env.SPUR + '/spur_w' + teil + '.json', JSON.stringify(spur));
+process.exitCode = schlecht.length || sprung > 1.05 ? 1 : 0;

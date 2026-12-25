@@ -181,7 +181,9 @@ export class Hand {
       const zu = soll.Zeige_g / 90 + soll.Zeige_v / 100;                                   // Daumen quer: seine Wege gelten fuer den Zeigefinger ganz offen oder halb zu (35 Grad, Spitze ganz)
       if (soll.D_sw > 25 && zu > 0.15) this.vorher = zu > 0.9 ? { Zeige_g: 35, Zeige_v: 100 } : { Zeige_g: 0, Zeige_v: 0 };
       else if (!this.vorher && soll.Zeige_g > 35) this.vorher = { Zeige_g: 35 };
-      if (this.vorher) this.phasen.push({ ziel: this.vorher, bis: 0.97 });             // z. B. OK: erst den Zeigefinger vom Daumen nehmen
+      const weg = { ...this.vorher };                                                  // z. B. OK: erst den Zeigefinger vom Daumen nehmen
+      if (this.istLive) for (const n of FINGER) if (!(n + '_g' in weg) && f[n + '_g'] < this.q[n + '_g'] - 2 && (this.v[n + '_g'] < -5 || this.gesperrt[n]?.startsWith('D_'))) Object.assign(weg, { [n + '_g']: 90, [n + '_v']: 100 });      // Kamera: ging schon auf, bevor der Daumen weg war: noch einmal schliessen, sonst klemmen sich beide fest
+      if (Object.keys(weg).length) this.phasen.push({ ziel: weg, bis: 0.97 });
       this.phasen.push({ ziel: DAUMEN_WEG, bahn: true, bis: 0.99 });
     }
     this.vorher = nach ? Object.fromEntries(Object.keys(nach).map(k => [k, f[k]])) : null;

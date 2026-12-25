@@ -25,7 +25,8 @@ for (const seite of [1, -1]) for (const [n, z] of Object.entries(alle)) {
 let am = 0; for (let i = 0; i < 200; i++) { const q = { ...voll(GESTEN.offen.ziel), dreh: zufall() * 150, hgb: zufall() * 90, hgs: zufall() * 40 }, u = uebersetze(punkte(h, q, 1, 0), true, d.daumen_posen).arm; for (const k of ['dreh', 'hgb', 'hgs']) am = Math.max(am, Math.abs(u[k] - q[k])); }
 ok('Arm drehen, Handgelenk (200 Lagen)', am < 8, 'groesste Abweichung ' + am.toFixed(1) + '°');
 // Ablauf: Vormacher wechselt jede 1,6 s fliessend die Geste, die Hand folgt mit 25 Bildern je Sekunde
-const x = new Hand(d, puffer), glatt = new Glatt(), ruhig = new Ruhig(); let art = null, eng = 9, von = voll(GESTEN.offen.ziel); const ende = [];
+for (const tempo of [0.97, 1, 1.03]) {      // Daumen und Finger klemmten sich frueher nur bei manchen Tempi gegenseitig fest
+const x = new Hand(d, puffer), glatt = new Glatt(), ruhig = new Ruhig(); let art = null, eng = 9, von = voll(GESTEN.offen.ziel); const ende = []; x.tempo *= tempo;
 for (const n of ['faust', 'offen', 'ok', 'offen', 'peace', 'zeigen', 'hoch', 'faust', 'rock', 'zahl4', 'zahl3', 'offen']) {
   const nach = voll(alle[n]);
   for (let t = 0; t < 3.6; t += 0.04) {
@@ -35,7 +36,8 @@ for (const n of ['faust', 'offen', 'ok', 'offen', 'peace', 'zeigen', 'hoch', 'fa
   }
   let ab = 0; for (const f of FINGER) for (const k of ['_g', '_v']) ab = Math.max(ab, Math.abs(x.q[f + k] - nach[f + k])); ende.push(`${n} ${ab.toFixed(0)}`); if (ab > 28) ok('nachgemacht: ' + n, false, 'fehlt ' + ab.toFixed(0) + ' ' + art + JSON.stringify(x.gesperrt)); von = nach;
 }
-ok('Ablauf mit 12 Gesten: ohne Stoss', eng > -0.1, 'engste Stelle ' + eng.toFixed(2) + ' mm; groesste Finger-Abweichung am Ende: ' + ende.join(', '));
+ok(`Ablauf mit 12 Gesten, Tempo ${tempo}: ohne Stoss`, eng > -0.1, 'engste Stelle ' + eng.toFixed(2) + ' mm; groesste Finger-Abweichung am Ende: ' + ende.join(', '));
+}
 // Aufnahmen: Film einer Menschenhand, Punkte vom echten Erkennungs-Paket (test_browser.mjs punkte)
 const SOLL = { offen: ['frei', 0, 0, 0, 0], faust: ['quer', 1, 1, 1, 1], peace: ['quer', 0, 0, 1, 1], ok: ['spitzeZeige', 2, 0, 0, 0], zeigen: ['quer', 0, 1, 1, 1], hoch: ['frei', 1, 1, 1, 1], daumenhoch: ['frei', 1, 1, 1, 1], rock: ['quer', 0, 1, 1, 0] };
 for (const seite of ['rechts', 'links']) {
@@ -53,4 +55,4 @@ for (const seite of ['rechts', 'links']) {
 }
 // Saetze
 for (const [s, z] of [['Zeigefinger beugen', 'Zeige_zu'], ['den kleinen Finger strecken', 'Klein_auf'], ['Daumen hoch', 'hoch'], ['Daumen beugen', 'D_zu'], ['Dreh die Hand', 'dreh'], ['Zeigefinger', 'zeigen'], ['mittelfinger zu', 'Mittel_zu'], ['Hand zu', 'faust'], ['wie geht es dir', null]]) ok('Satz "' + s + '"', (befehl(s)?.id ?? null) === z, String(befehl(s)?.id));
-console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK');
+console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK'); process.exitCode = fehler ? 1 : 0;

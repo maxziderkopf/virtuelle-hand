@@ -76,10 +76,10 @@ export class Bild {
     // 22 Motoren im Unterarm
     const mm = daten.netze.filter(m => m.glied === 'motor'), n = daten.module.length;
     this.modul = daten.module.map(M => new T.Matrix4().set(...M.flat()));
-    const fest = new T.InstancedMesh(form(mm.filter(m => m.name !== 'Scheibe'), puffer), stoff(), n);
-    this.scheiben = new T.InstancedMesh(form(mm.filter(m => m.name === 'Scheibe'), puffer), stoff(), n);
-    this.modul.forEach((M, i) => { fest.setMatrixAt(i, M); this.scheiben.setMatrixAt(i, M); });
-    for (const x of [fest, this.scheiben]) { x.castShadow = x.receiveShadow = true; x.frustumCulled = false; this.gruppe.arm.add(x); this.technik.push(x); }
+    const fest = new T.InstancedMesh(form(mm.filter(m => !m.nur), puffer), stoff(), n);
+    this.modul.forEach((M, i) => fest.setMatrixAt(i, M));
+    this.scheiben = mm.filter(m => m.nur).map(m => { const x = new T.InstancedMesh(form([m], puffer), stoff(), m.nur.length); x.nur = m.nur; m.nur.forEach((i, k) => x.setMatrixAt(k, this.modul[i])); return x; });      // normale Rollen und die 4 mit dem G
+    for (const x of [fest, ...this.scheiben]) { x.castShadow = x.receiveShadow = true; x.frustumCulled = false; this.gruppe.arm.add(x); this.technik.push(x); }
     this.zeiger = new T.Mesh(new T.TorusGeometry(19, 2.2, 10, 40), new T.MeshBasicMaterial({ color: KORALLE, depthTest: false, transparent: true })); this.zeiger.renderOrder = 9; this.zeiger.visible = false; this.zeiger.matrixAutoUpdate = false; this.gruppe.arm.add(this.zeiger);
 
     this.steuer = new OrbitControls(this.kamera, canvas);
@@ -115,8 +115,7 @@ export class Bild {
     if (!this.technikAn) this._biege(mal(kehr(G.arm), G.hand));
     if (this.technikAn && winkel) {
       const R = new T.Matrix4(), X = new T.Matrix4();
-      this.modul.forEach((M, i) => this.scheiben.setMatrixAt(i, X.multiplyMatrices(M, R.makeRotationZ((winkel[i] - motoren[i].einbau_grad) * Math.PI / 180))));
-      this.scheiben.instanceMatrix.needsUpdate = true;
+      for (const x of this.scheiben) { x.nur.forEach((i, k) => x.setMatrixAt(k, X.multiplyMatrices(this.modul[i], R.makeRotationZ((winkel[i] - motoren[i].einbau_grad) * Math.PI / 180)))); x.instanceMatrix.needsUpdate = true; }
     }
     this.neu = true;
   }

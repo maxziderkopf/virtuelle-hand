@@ -48,4 +48,4 @@ ok('gerade Hand = Einbau-Winkel', roh.every(([, a, b]) => Math.abs(a - b) < 0.11
 for (const [s, z] of [['Faust!', 'faust'], ['mach mal eine Faust', 'faust'], ['Daumen hoch bitte', 'hoch'], ['Schere Stein Papier', 'ssp'], ['Okay', 'ok'], ['drei', 'zahl3'], ['Hand auf', 'offen'], ['aufhören', null], ['Hallo', 'winken'], ['zähle bis fünf', 'zaehlen']])
   ok('Satz "' + s + '"', (befehl(s)?.id ?? null) === z, befehl(s)?.id);
 ok('Satz "Stopp"', befehl('Stopp!')?.art === 'stopp');
-console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK');
+console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK'); process.exitCode = fehler ? 1 : 0;

@@ -24,7 +24,7 @@ export function eckpunkte(von, P, genau = 0.4) {
 }
 
 export class Funk {
-  /** ids: Reihenfolge der Bewegungen. merk: { lies, setz }. uebernimm(q): die echte Hand steht so. neu(): Anzeige auffrischen. gesperrt(teile): der Aufpasser im ESP32 hat angehalten. */
+  /** ids: Reihenfolge der Bewegungen. merk: { lies, setz }. uebernimm(q, motorenAn): die echte Hand steht so. neu(): Anzeige auffrischen. gesperrt(teile): der Aufpasser im ESP32 hat angehalten. */
   constructor({ ids, merk, uebernimm, neu, gesperrt }) {
     Object.assign(this, { ids, merk, uebernimm, neu, gesperrt }); this.zustand = 'aus'; this.grund = ''; this.info = {}; this.netze = null; this.wlan = ''; this.ms = null; this.empfang = 0; this.hand = '';
     this.ws = null; this.lauf = 0; this.nr = 0; this.zeiten = new Map(); this.zuletzt = 0; this.frei = false; this.abgleich = false;
@@ -86,7 +86,7 @@ export class Funk {
     if (document.hidden || this.richtet) return;                         // App liegt im Hintergrund: die Hand haelt von allein und wartet
     if (m.z === 'folgt') this.losSeit = 0; else if (this.losSeit && performance.now() - this.losSeit < 800) return;                     // das Los ist noch unterwegs
     if (this.abgleich ? m.z !== 'folgt' && m.z !== 'richtet' : m.z === 'verloren' || this.frei && m.z !== 'folgt') {
-      this.abgleich = false; this.war = null; this.weg = []; this.uebernimm(Object.fromEntries(this.ids.map((i, k) => [i, m.q[k] / 10])));
+      this.abgleich = false; this.war = null; this.weg = []; this.uebernimm(Object.fromEntries(this.ids.map((i, k) => [i, m.q[k] / 10])), !!m.an);
       if (m.z === 'gestoppt' || m.z === 'gesperrt') { this.frei = false; if (m.z === 'gesperrt') this.gesperrt((m.w || '').split(' ')); } else this._los();
     }
     if (anders) this.neu();

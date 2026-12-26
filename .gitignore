@@ -2,3 +2,7 @@ node_modules/
 __pycache__/
 _*.mjs
 zusammenbau/roh/
+griffe/neu/
+griffe/*.bin
+griffe/*.exe
+griffe/hebel.h

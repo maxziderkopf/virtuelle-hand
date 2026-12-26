@@ -6,6 +6,7 @@
 //   ADRESSE=https://... davor: die echte Webseite pruefen (muss mit / enden)
 //   STRENG=1 davor: mit den strengen Regeln einer Claude-Seite (nur eigene Dateien, kein eval)
 //   node test_browser.mjs fehler                 Kamera verboten / keine da / abgebrochen / ohne Grafikchip
+//   node test_browser.mjs greifen <ordner>       Dinge antippen, halten, loslassen: Bilder und Pruefung (BREITE=320 HOEHE=640 davor: anderer Bildschirm)
 //   node test_browser.mjs kamera <hand.mjpeg> <bild.png>   Seite oeffnen, Kamera starten, mitschreiben
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn } from 'node:child_process';
 const HIER = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(?=[A-Z]:)/i, '')).replaceAll('%20', ' ');
@@ -25,8 +26,8 @@ const warte = s => new Promise(r => setTimeout(r, s * 1000)), bis = async (t, s)
 const foto = async f => fs.writeFileSync(f, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 try {
   const t = await cdp('Target.createTarget', { url: 'about:blank' }); sitz = (await cdp('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId;
-  await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Network.enable'); await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await cdp('Page.navigate', { url: URL0 + (was === 'film' ? '?still' : was === 'mensch' ? 'test_menschenhand.html' : '') });
+  await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Network.enable'); await cdp('Emulation.setDeviceMetricsOverride', { width: +process.env.BREITE || 390, height: +process.env.HOEHE || 844, deviceScaleFactor: 1, mobile: !(process.env.BREITE > 800) });
+  await cdp('Page.navigate', { url: URL0 + (was === 'film' || was === 'greifen' ? '?still' : was === 'mensch' ? 'test_menschenhand.html' : '') });
   if (was === 'mensch') {
     if (!await bis('!!self.menschenbild', 15)) throw new Error('Shader: ' + konsole.join());
     fs.mkdirSync(ziel, { recursive: true }); let n = 0, von = 'offen'; const marken = [];
@@ -48,6 +49,25 @@ try {
     let n = 0; const plan = [['offen', 1.6], ['faust', 2.6], ['offen', 2.4], ['peace', 2.6], ['offen', 2.4], ['ok', 2.6], ['offen', 2.4], ['zeigen', 2.6], ['hoch', 2.6], ['rock', 2.8]], marken = [];
     for (const [g, s] of plan) { marken.push([g, +(n / 15).toFixed(2)]); await js(`document.querySelector('[data-g=${g}]').click()`); for (let i = 0; i < s * 15; i++) { const u = await js('uhr += 1000/15; HandApp.schritt(uhr); return bildchen()'); fs.writeFileSync(path.join(ziel, String(n++).padStart(4, '0') + '.jpg'), Buffer.from(u.split(',')[1], 'base64')); } }
     fs.writeFileSync(path.join(ziel, 'marken.json'), JSON.stringify(marken)); console.log(n, 'Bilder', JSON.stringify(marken));
+  } else if (was === 'greifen') {
+    fs.mkdirSync(ziel, { recursive: true }); let schlecht = 0; const ok = (n, c, x = '') => { if (!c) schlecht++; console.log((c ? 'ok      ' : 'FEHLER  ') + n + '  ' + x); }, tipp = id => js(`document.querySelector('[data-g="ding-${id}"]').click()`), bild = n => foto(path.join(ziel, n + '.png'));
+    await js(`self.uhr = performance.now(); self.A = HandApp; self.art = () => A.hand.griff?.art || ''; self.lauf = (bed, s) => { let n = 0; while (n < s * 60 && !bed()) { uhr += 1000 / 60; A.schritt(uhr); n++; } return n / 60; };
+      self.text = () => document.getElementById('titel').textContent + ' | ' + document.getElementById('sagt').textContent; self.knopf = id => document.querySelector('[data-g="ding-' + id + '"]').innerText.trim(); self.hell = () => [...document.querySelectorAll('.an[data-g]')].map(b => b.dataset.g).join();
+      self.passt = () => { const r = id => document.getElementById(id).getBoundingClientRect(), a = r('sagt'); return ['titel', 'seite', 'ganz', 'technik', 'bauen', 'stopp', 'funk'].every(id => { const b = r(id); return a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top; }); };`);                  // passt: der Text deckt keinen Knopf zu
+    await bis(`[...document.querySelectorAll('#feste img, #dinge img')].length === 14 && [...document.querySelectorAll('#feste img, #dinge img')].every(i => i.src.length > 3000)`, 20); await js("A.zeige('gesten'); lauf(() => false, 0.1)"); await bild('0_start');
+    for (const id of ['ball', 'flasche', 'becher', 'stift', 'ei', 'apfel']) {
+      await tipp(id); if (id === 'ball') { await js("lauf(() => A.hand.griff?.da > 0.45, 9)"); await bild('1_ball_kommt'); } const s = await js("return lauf(() => art() === 'haelt', 12)"); await js('lauf(() => false, 0.05)'); await bild('2_' + id);
+      const [t, k, h] = await js(`return [text(), knopf('${id}'), hell()]`); ok(id + ' gehalten nach ' + s.toFixed(1) + ' s', k === 'Loslassen' && h === 'ding-' + id && /Hält/.test(t) && await js('return passt()'), t);
+    }
+    await tipp('apfel'); await js("lauf(() => A.hand.griff?.art === 'geht' && A.hand.griff.da < 0.6, 5)"); await bild('3_apfel_geht'); await js('lauf(() => !A.hand.phasen.length && !A.hand.bahn, 5)'); ok('noch einmal tippen laesst los', await js("return !A.hand.griff && knopf('apfel') === 'Apfel' && hell() === ''"), await js('return text()'));
+    await js("A.versteh('Nimm den Ball'); lauf(() => art() === 'haelt', 12)"); ok('Sprache: nimm den Ball', await js("return A.hand.griff?.id === 'ball'")); await js("A.versteh('Hand drehen'); lauf(() => Math.abs(A.hand.v.dreh) > 1, 1); lauf(() => Math.abs(A.hand.v.dreh) < 0.01, 5)"); ok('Arm dreht, Ball bleibt', await js("return art() === 'haelt' && Math.abs(A.hand.q.dreh) > 20"), await js("return A.hand.q.dreh.toFixed(0) + '° ' + text()")); await bild('4_gedreht');
+    await js("document.getElementById('stopp').click(); lauf(() => false, 0.2)"); ok('Stopp haelt den Ball fest', await js("return art() === 'haelt' && knopf('ball') === 'Loslassen' && hell() === 'ding-ball'"), await js('return text()'));
+    await js("A.zeige('regler'); const e = document.getElementById('r_Zeige_g'); e.value = 10; e.oninput(); lauf(() => art() === 'faellt' && A.hand.griff.da < 0.5, 2)"); await bild('5_faellt'); await js('lauf(() => false, 1)'); ok('Finger-Regler: Ball faellt', await js("return !A.hand.griff && Math.abs(A.hand.q.Zeige_g - 10) < 0.5 && knopf('ball') === 'Ball'"), await js('return text()'));
+    await js("A.versteh('Loslassen')"); ok('nichts in der Hand', /nichts/.test(await js('return text()')), await js('return text()'));
+    // echte Hand (nur die Bedienung, den Funk prueft test_funk.mjs)
+    await js("A.zeige('gesten'); const f = A.funk; f.zustand = 'an'; f.info = { motoren: 24 }; f.takt = f.los = f.stopp = () => {}; document.querySelector('[data-g=\"ding-flasche\"]').click(); lauf(() => art() === 'bereit', 12); lauf(() => false, 3)"); await bild('6_bereit'); ok('echte Hand wartet', await js("return art() === 'bereit' && knopf('flasche') === 'Zugreifen' && passt()"), await js('return text()'));
+    await tipp('flasche'); await js("lauf(() => art() === 'haelt', 5); lauf(() => false, 46)"); ok('nach 45 s Warnung', /gleich los/.test(await js('return text()')) && await js('return passt()'), await js('return text()')); await bild('7_warnung'); await js("lauf(() => !A.hand.griff, 12)"); ok('nach 55 s losgelassen', await js("return !A.hand.griff && knopf('flasche') === 'Flasche'"), await js('return text()'));
+    console.log(schlecht ? schlecht + ' FEHLER' : 'ALLES OK');
   } else if (was === 'fehler') {
     const stand = "return document.getElementById('kamstart').textContent + ' | ' + document.getElementById('kamtext').textContent + ' | Bild ' + (document.getElementById('video').hidden ? 'zu' : 'offen')", an = "document.getElementById('kamstart').click()";
     await js("HandApp.zeige('kamera'); self.echt = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)");

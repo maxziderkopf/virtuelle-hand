@@ -40,6 +40,7 @@ section{padding:16px;max-width:640px;margin:auto}section[hidden]{display:none}[h
 h2{font-size:18px;font-weight:800;margin:24px 0 10px}h2:first-child{margin-top:0}
 p{margin:0 0 12px}.leise{color:var(--leise);font-size:15px}
 .gesten{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gesten.drei{grid-template-columns:repeat(3,minmax(0,1fr))}.gesten+.leise{margin-top:10px}
 .geste{background:var(--feld);border-radius:14px;padding:6px 2px 10px;font-weight:600;font-size:14px;line-height:1.15;position:relative;width:100%}
 .geste img{display:block;width:100%;aspect-ratio:1;object-fit:contain;margin-bottom:2px}
 .knopf{background:var(--feld);border-radius:14px;padding:10px 14px;font-weight:600}
@@ -67,7 +68,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}select{width:100%;font:inherit;color:inherit;min-height:48px;border:2px solid var(--feld2);border-radius:14px;background:var(--bg);padding:0 14px}#heimform{display:grid}
 .einladung{display:flex;align-items:center;gap:12px;background:var(--feld);border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:16px;font-weight:600}.einladung span{flex:1;line-height:1.25}
 #heim h2{margin-top:24px}#vorrat{margin-top:12px}details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
-@media(max-width:340px){.gesten{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:340px){.gesten{grid-template-columns:repeat(3,minmax(0,1fr))}#sagt{padding:5px 12px;font-size:14px;line-height:1.25}}
 @media(max-height:700px) and (orientation:portrait){#blick{grid-template-columns:auto auto}#seite,#ganz{grid-column:1/3}#bauen{grid-area:3/1}#technik{grid-area:3/2}}
 @media(min-width:820px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px}#buehne{grid-row:1/3}nav{grid-column:2}main{grid-column:2}#lage{left:28px;top:24px}#sagt{left:28px;bottom:82px}#funk{left:28px;bottom:28px}#stopp{right:24px;bottom:24px;width:104px;height:104px;font-size:21px}#blick{right:24px;top:24px}}
 @media(max-height:480px) and (min-width:600px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#buehne{grid-row:1/3}nav,main{grid-column:2}}
@@ -90,6 +91,8 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
   <section id="gesten">
     <div class="einladung" id="einladung" hidden><span>Als App auf dein Handy</span><button class="haupt" id="einbauen" type="button">Installieren</button></div>
     <div class="gesten" id="feste"></div>
+    <h2>Greifen</h2><div class="gesten drei" id="dinge"></div>
+    <p class="leise">Tippe auf ein Ding, dann greift die Hand es. Noch einmal tippen, dann lässt sie los.</p>
     <h2>Zahlen</h2><div class="zahlen" id="zahlen"></div>
     <h2>Abläufe</h2><div class="zwei" id="folgen"></div>
     <h2>Eigene Stellungen</h2><div class="gesten" id="eigene"></div>
@@ -108,7 +111,7 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
   </section>
   <section id="sprache" hidden>
     <button class="haupt" id="hoeren" type="button" style="width:100%;min-height:64px;font-size:20px">Sprechen</button>
-    <p class="leise" id="sprachtext" style="margin-top:12px">Sag zum Beispiel „Faust“, „Daumen hoch“, „drei“, „Zeigefinger beugen“, „drehen“ oder „Stopp“.</p>
+    <p class="leise" id="sprachtext" style="margin-top:12px">Sag zum Beispiel „Faust“, „Daumen hoch“, „drei“, „Nimm den Ball“, „Loslassen“, „drehen“ oder „Stopp“.</p>
     <form id="tippen"><input id="satz" autocomplete="off" placeholder="oder hier tippen" aria-label="Befehl tippen"><button class="haupt">Los</button></form>
     <ul id="verlauf"></ul>
   </section>

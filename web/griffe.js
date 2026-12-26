@@ -1,0 +1,43 @@
+// Fertige Griffe fuer sechs Dinge. Erzeugt von griffe/griffe_js.py, nicht von Hand aendern.
+// Laengen in mm in der Null-Stellung der Hand (z nach oben, Handflaeche nach -y, Daumen auf der +x-Seite), Gewichte in g, Winkel wie in kern.js.
+// c: Mitte des Dings, u: seine Achse, von: aus dieser Richtung kommt es in die Hand. r: Kugel, umriss: [Abstand von der Achse, Hoehe].
+// vor: offene Hand davor, zu: die Finger beruehren es gerade, druck: so weit ziehen die Motoren, damit es fest sitzt.
+// haelt: so viel Gramm haelt der Griff gerechnet auch bei schraeger Hand, mit wenig Haftung oder weichen Seilen (nicht gemessen).
+export const GRIFFE = {
+  ball: { name: 'Ball', wen: 'den Ball', worte: ["ball", "tennisball", "kugel"], gewicht: 58, haelt: 160,
+    r: 33,
+    c: [-0.5, -44.3, 618.5], u: [-0.6197, -0.3908, -0.6806], von: [0, -0.868, 0.497],
+    vor: { wo: 6.5, Zeige_g: 20.7, Zeige_v: 33.9, Zeige_s: 15, Mittel_g: 13.3, Mittel_v: 31.6, Mittel_s: 10, Ring_g: 12.4, Ring_v: 29.5, Ring_s: -1.2, Klein_g: 18.4, Klein_v: 39.2, Klein_s: -20, D_sw: 50, D_ro: -65.3, D_s: -1.3, D_g: 0, D_v: 0 },
+    zu: { wo: 6.5, Zeige_g: 51.8, Zeige_v: 67.8, Zeige_s: 15, Mittel_g: 33.2, Mittel_v: 63.1, Mittel_s: 10, Ring_g: 30.9, Ring_v: 59, Ring_s: -1.2, Klein_g: 46.1, Klein_v: 78.3, Klein_s: -20, D_sw: 50, D_ro: -65.3, D_s: -1.3, D_g: 10.8, D_v: 21.4 },
+    druck: { wo: 6.5, Zeige_g: 65.8, Zeige_v: 72, Zeige_s: 13.3, Mittel_g: 38.5, Mittel_v: 71.6, Mittel_s: 9.5, Ring_g: 34.6, Ring_v: 73, Ring_s: 3, Klein_g: 59, Klein_v: 89.5, Klein_s: -12, D_sw: 45.9, D_ro: -73.3, D_s: -9.3, D_g: 24.9, D_v: 35.4 } },
+  flasche: { name: 'Flasche', wen: 'die leere Flasche', worte: ["flasche", "wasserflasche", "trinkflasche"], gewicht: 25, haelt: 100,
+    umriss: [[0, -88], [28, -88], [32, -84], [32.5, -78], [32.5, 40], [30, 58], [22, 78], [14.5, 92], [13, 98], [13, 104], [15, 105], [15, 119], [0, 119]],
+    c: [-26.3, -46.5, 610.2], u: [0.9839, 0.0522, 0.1708], von: [0, -0.868, 0.497],
+    vor: { wo: 0, Zeige_g: 13.8, Zeige_v: 27.7, Zeige_s: 13.8, Mittel_g: 13.8, Mittel_v: 30.9, Mittel_s: 5.3, Ring_g: 14.4, Ring_v: 28.5, Ring_s: 3, Klein_g: 13.3, Klein_v: 17.6, Klein_s: -13.3, D_sw: 50, D_ro: -50.1, D_s: 3.8, D_g: 0, D_v: 0 },
+    zu: { wo: 0, Zeige_g: 34.5, Zeige_v: 55.4, Zeige_s: 13.8, Mittel_g: 34.6, Mittel_v: 61.7, Mittel_s: 5.3, Ring_g: 36.1, Ring_v: 57, Ring_s: 3, Klein_g: 33.3, Klein_v: 35.2, Klein_s: -13.3, D_sw: 50, D_ro: -50.1, D_s: 3.8, D_g: 18.1, D_v: 0 },
+    druck: { wo: 0, Zeige_g: 33.1, Zeige_v: 69.4, Zeige_s: 13.9, Mittel_g: 36.6, Mittel_v: 75.7, Mittel_s: 9.6, Ring_g: 38.9, Ring_v: 70.5, Ring_s: 1.6, Klein_g: 36, Klein_v: 32.2, Klein_s: -16, D_sw: 42, D_ro: -54.8, D_s: -4.2, D_g: 32.1, D_v: 14 } },
+  becher: { name: 'Becher', wen: 'den Becher', worte: ["becher", "pappbecher", "trinkbecher"], gewicht: 8, haelt: 80,
+    umriss: [[0, -48], [28, -48], [29, -46], [38.5, 42], [40.5, 43], [40.5, 46], [0, 46]],
+    c: [-7.2, -47.5, 612.3], u: [0.99, -0.063, 0.126], von: [0, -0.796, 0.605],
+    vor: { wo: 5.3, Zeige_g: 6.8, Zeige_v: 27.3, Zeige_s: 2.7, Mittel_g: 16.2, Mittel_v: 27.3, Mittel_s: -6.8, Ring_g: 15.9, Ring_v: 27.5, Ring_s: -8.8, Klein_g: 9.8, Klein_v: 24.4, Klein_s: -15.8, D_sw: 50, D_ro: -60.3, D_s: 3.7, D_g: 0, D_v: 0 },
+    zu: { wo: 5.3, Zeige_g: 17.1, Zeige_v: 54.6, Zeige_s: 2.7, Mittel_g: 40.6, Mittel_v: 54.7, Mittel_s: -6.8, Ring_g: 39.7, Ring_v: 55, Ring_s: -8.8, Klein_g: 24.6, Klein_v: 48.8, Klein_s: -15.8, D_sw: 50, D_ro: -60.3, D_s: 3.7, D_g: 14.2, D_v: 0 },
+    druck: { wo: 5.3, Zeige_g: 21.8, Zeige_v: 51.6, Zeige_s: 2.9, Mittel_g: 48.5, Mittel_v: 58.3, Mittel_s: -6.7, Ring_g: 41, Ring_v: 63.6, Ring_s: -10.3, Klein_g: 21.6, Klein_v: 53, Klein_s: -7.8, D_sw: 42.5, D_ro: -61.3, D_s: -4.3, D_g: 28.2, D_v: 10.2 } },
+  stift: { name: 'Stift', wen: 'den Stift', worte: ["stift", "bleistift", "kuli", "kugelschreiber"], gewicht: 10, haelt: 35,
+    umriss: [[0, -72], [1.2, -70], [5, -58], [5, 68], [4, 71], [0, 71]],
+    c: [19.4, -75.7, 631.3], u: [0.026, 0.8443, -0.5352], von: [0.426, -0.874, 0.233],
+    vor: { wo: 4.4, Zeige_g: 22.2, Zeige_v: 21.3, Zeige_s: 4, Mittel_g: 22.1, Mittel_v: 18.7, Mittel_s: -1.2, Ring_g: 30.6, Ring_v: 50, Ring_s: -5.8, Klein_g: 26.4, Klein_v: 50, Klein_s: -3.4, D_sw: 32.7, D_ro: -64.4, D_s: 2, D_g: 0, D_v: 0 },
+    zu: { wo: 4.4, Zeige_g: 55.6, Zeige_v: 42.7, Zeige_s: 4, Mittel_g: 55.3, Mittel_v: 37.4, Mittel_s: -1.2, Ring_g: 76.4, Ring_v: 100, Ring_s: -5.8, Klein_g: 66, Klein_v: 100, Klein_s: -3.4, D_sw: 32.7, D_ro: -64.4, D_s: 2, D_g: 3.9, D_v: 0 },
+    druck: { wo: 4.4, Zeige_g: 65.6, Zeige_v: 42.2, Zeige_s: 1.8, Mittel_g: 59.8, Mittel_v: 45.8, Mittel_s: 2.4, Ring_g: 83.7, Ring_v: 97, Ring_s: -2.1, Klein_g: 67.1, Klein_v: 97.9, Klein_s: 0.2, D_sw: 30.2, D_ro: -60.4, D_s: -0.1, D_g: 10, D_v: 2.7 } },
+  ei: { name: 'Ei', wen: 'das Ei', worte: ["ei", "hühnerei"], gewicht: 60, haelt: 160,
+    umriss: [[0, -28.5], [2.4, -28.4], [4.8, -27.9], [7.1, -27.3], [9.3, -26.3], [11.5, -25.1], [13.4, -23.7], [15.2, -22], [16.9, -20.1], [18.3, -18.1], [19.5, -15.8], [20.5, -13.4], [21.3, -10.9], [21.8, -8.3], [22.1, -5.6], [22.1, -2.8], [22, 0], [21.6, 2.8], [21.1, 5.6], [20.3, 8.3], [19.4, 10.9], [18.3, 13.4], [17.1, 15.8], [15.7, 18.1], [14.2, 20.1], [12.7, 22], [11, 23.7], [9.3, 25.1], [7.5, 26.3], [5.7, 27.3], [3.8, 27.9], [1.9, 28.4], [0, 28.5]],
+    c: [0.7, -31.1, 619.5], u: [0.9533, 0.2801, -0.113], von: [0, -0.925, 0.38],
+    vor: { wo: 5, Zeige_g: 17.1, Zeige_v: 43.8, Zeige_s: -3, Mittel_g: 11.1, Mittel_v: 41.5, Mittel_s: -2.4, Ring_g: 16.4, Ring_v: 39.8, Ring_s: -10.9, Klein_g: 16.8, Klein_v: 38.2, Klein_s: -11.5, D_sw: 43.9, D_ro: -64.6, D_s: 2.5, D_g: 0, D_v: 0 },
+    zu: { wo: 5, Zeige_g: 42.7, Zeige_v: 87.6, Zeige_s: -3, Mittel_g: 27.7, Mittel_v: 83, Mittel_s: -2.4, Ring_g: 41, Ring_v: 79.7, Ring_s: -10.9, Klein_g: 42, Klein_v: 76.4, Klein_s: -11.5, D_sw: 43.9, D_ro: -64.6, D_s: 2.5, D_g: 31.5, D_v: 0.2 },
+    druck: { wo: 5, Zeige_g: 55.7, Zeige_v: 100, Zeige_s: -3, Mittel_g: 24.7, Mittel_v: 93.2, Mittel_s: -1.9, Ring_g: 45.9, Ring_v: 88.6, Ring_s: -2.9, Klein_g: 42.7, Klein_v: 73.4, Klein_s: -12.2, D_sw: 47.6, D_ro: -63, D_s: 10.5, D_g: 42.5, D_v: 5.3 } },
+  apfel: { name: 'Apfel', wen: 'den Apfel', worte: ["apfel"], gewicht: 180, haelt: 450,
+    umriss: [[0, -27.3], [3.1, -27.7], [6.2, -28.7], [9.2, -29.7], [12.2, -30.4], [15.1, -30.3], [17.9, -29.6], [20.5, -28.3], [23.1, -26.7], [25.4, -24.7], [27.6, -22.5], [29.6, -20.1], [31.4, -17.5], [33, -14.8], [34.3, -12], [35.4, -9.1], [36.2, -6.1], [36.7, -3], [37, 0], [37, 3], [36.7, 6.1], [36.1, 9.1], [35.2, 12], [34.1, 14.8], [32.7, 17.5], [31, 20.1], [29.1, 22.5], [26.9, 24.7], [24.5, 26.7], [21.9, 28.3], [19.1, 29.6], [16.2, 30.3], [13.1, 30.4], [9.9, 29.7], [6.7, 28.7], [3.4, 27.7], [0, 27.3]],
+    c: [-9.4, -48.4, 618.2], u: [-0.4971, 0.7382, 0.4561], von: [-0.218, -0.777, 0.591],
+    vor: { wo: 0, Zeige_g: 34.5, Zeige_v: 38.7, Zeige_s: 15, Mittel_g: 15.5, Mittel_v: 28.5, Mittel_s: 10, Ring_g: 12.7, Ring_v: 24.7, Ring_s: 3, Klein_g: 29.8, Klein_v: 16.8, Klein_s: -20, D_sw: 48.5, D_ro: -55.7, D_s: -0.8, D_g: 0, D_v: 0 },
+    zu: { wo: 0, Zeige_g: 86.3, Zeige_v: 77.4, Zeige_s: 15, Mittel_g: 38.8, Mittel_v: 57, Mittel_s: 10, Ring_g: 31.6, Ring_v: 49.5, Ring_s: 3, Klein_g: 74.4, Klein_v: 33.5, Klein_s: -20, D_sw: 48.5, D_ro: -55.7, D_s: -0.8, D_g: 10.6, D_v: 0 },
+    druck: { wo: 0, Zeige_g: 88.6, Zeige_v: 85.9, Zeige_s: 12.8, Mittel_g: 45.8, Mittel_v: 64.1, Mittel_s: 9.9, Ring_g: 42.8, Ring_v: 61.8, Ring_s: 3, Klein_g: 88.4, Klein_v: 47.5, Klein_s: -20, D_sw: 50, D_ro: -62.2, D_s: -8.8, D_g: 18.3, D_v: 13.9 } },
+};

@@ -1,9 +1,10 @@
 // 3D-Anzeige: baut die echten Teile aus hand_netze.bin auf und stellt sie nach den Lagen aus kern.js.
 import * as T from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
-import { mal, kehr } from './kern.js';
+import { mal, kehr, GRIFFE } from './kern.js';
+import { baueDing } from './dinge.js';
 
-const KANTE = Math.cos(38 * Math.PI / 180), KORALLE = 0xff5a36;
+const KANTE = Math.cos(38 * Math.PI / 180), KORALLE = 0xff5a36, HOCH = new T.Vector3(0, 1, 0), HOLWEG = 200, TIEFE = 600;      // so weit weg taucht ein Ding auf, so tief faellt es (mm)
 
 /** Netz-Stuecke zu einer Geometrie mit weichen Rundungen und scharfen Kanten verbinden. */
 export function form(stuecke, puffer) {
@@ -63,7 +64,7 @@ export class Bild {
     const teller = new T.Mesh(new T.CircleGeometry(230, 72), new T.MeshBasicMaterial({ color: 0x1c6b7a })); teller.position.z = -1.2; wurzel.add(teller);
 
     // Glieder
-    this.gruppe = {}; this.stoffe = {}; this.haut = []; this.technik = [];
+    this.gruppe = {}; this.stoffe = {}; this.haut = []; this.technik = []; this.dinge = {};
     for (const gl of daten.glieder) { const G = this.gruppe[gl.id] = new T.Group(); G.matrixAutoUpdate = false; wurzel.add(G); }
     const sorten = new Map();
     for (const m of daten.netze) { if (m.glied === 'motor') continue; const k = m.glied + '|' + m.ebene; if (!sorten.has(k)) sorten.set(k, []); sorten.get(k).push(m); }
@@ -119,6 +120,15 @@ export class Bild {
     }
     this.neu = true;
   }
+  /** Ding in der Hand: griff aus kern.js ({ id, art, da, ab }) oder null. Es haengt an der Hand, darum bewegt es sich mit ihr. */
+  ding(griff) {
+    for (const [id, g] of Object.entries(this.dinge)) g.visible = id === griff?.id && griff.da > 0;
+    this.neu = true; if (!griff) return;
+    let g = this.dinge[griff.id]; if (!g) { g = this.dinge[griff.id] = baueDing(griff.id); g.matrixAutoUpdate = false; this.gruppe.hand.add(g); g.visible = griff.da > 0; }
+    const { c, u, von } = GRIFFE[griff.id], faellt = griff.art === 'faellt', da = faellt ? griff.ab : griff.da, ort = new T.Vector3(...c).addScaledVector(new T.Vector3(...von), HOLWEG * (1 - da)); let gross = Math.min(1, da / 0.3);
+    if (faellt) { const t = 1 - griff.da / griff.ab; ort.addScaledVector(new T.Vector3(0, 0, -1).transformDirection(this.gruppe.hand.matrix.clone().invert()), TIEFE * t * t); gross *= Math.min(1, (1 - t) / 0.15); }
+    g.matrix.compose(ort, new T.Quaternion().setFromUnitVectors(HOCH, new T.Vector3(...u).normalize()), new T.Vector3(gross, gross, gross));
+  }
   zeigeTechnik(an) { this.technikAn = an; for (const m of this.haut) m.visible = !an; for (const m of this.technik) m.visible = an; if (!an) this.zeiger.visible = false; this.neu = true; }
   zeigeMotor(nr) {                                                   // 1..22, 0 = keiner
     this.zeiger.visible = nr > 0 && nr <= this.modul.length;
@@ -164,18 +174,20 @@ export class Bild {
   }
 
   sparsam() { this.fein = 1.25; this.r.shadowMap.enabled = false; this.szene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); this.groesse(); }
-  /** Kleines Bild einer Stellung (fuer die Knoepfe), Hintergrund durchsichtig. */
-  miniatur(G, px = 168) {
-    const k = new T.PerspectiveCamera(20, 1, 20, 6000), alt = {}, tech = this.technikAn, W = this.canvas.width, H = this.canvas.height;
+  /** Kleines Bild einer Stellung (fuer die Knoepfe), Hintergrund durchsichtig. id: mit diesem Ding in der Hand. */
+  miniatur(G, px = 168, id = null) {
+    const k = new T.PerspectiveCamera(20, 1, 20, 6000), alt = {}, tech = this.technikAn, W = this.canvas.width, H = this.canvas.height, war = Object.values(this.dinge).filter(g => g.visible).map(g => [g, g.matrix.clone()]);
     for (const g in this.gruppe) alt[g] = this.gruppe[g].matrix.clone();
     if (tech) this.zeigeTechnik(false);
     for (const g in this.gruppe) setze(this.gruppe[g].matrix, G[g]);
-    const p = new T.Vector3(18, 604, 0); k.position.copy(p).add(new T.Vector3(0.3, 0.1, 1).normalize().multiplyScalar(860)); k.lookAt(p);
+    this.ding(id && { id, art: 'haelt', da: 1 });
+    const p = id ? new T.Vector3(-4, 606, 0) : new T.Vector3(18, 604, 0); k.position.copy(p).add(new T.Vector3(0.3, 0.1, 1).normalize().multiplyScalar(id ? 640 : 860)); k.lookAt(p);
     const arm = this.gruppe.arm.children.map(c => [c, c.visible]); arm.forEach(([c]) => { c.visible = false; }); this.gruppe.sockel.visible = false;
     this.r.setPixelRatio(1); this.r.setSize(px, px, false); this.r.render(this.szene, k);
     const bild = this.canvas.toDataURL('image/png');
     arm.forEach(([c, v]) => { c.visible = v; }); this.gruppe.sockel.visible = true;
     for (const g in this.gruppe) this.gruppe[g].matrix.copy(alt[g]);
+    this.ding(null); for (const [g, m] of war) { g.visible = true; g.matrix.copy(m); }
     if (tech) this.zeigeTechnik(true);
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.fein)); this.r.setSize(this.canvas.clientWidth || W, this.canvas.clientHeight || H, false);
     this.neu = true; return bild;

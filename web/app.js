@@ -1,9 +1,9 @@
 // Bedienung: verbindet Rechenkern, 3D-Bild, Knoepfe, Regler, Kamera und Sprache.
-import { Hand, GESTEN, FOLGEN, FINGER_NAME, befehl, zahl } from './kern.js';
+import { Hand, GESTEN, FOLGEN, GRIFFE, FINGER_NAME, befehl, zahl } from './kern.js';
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
 import { Funk, erlaubnis, sauber } from './funk.js';
-const FASSUNG = 10;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
+const FASSUNG = 11;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -29,16 +29,18 @@ try {
 let alt = 0, takt = 0, hinweis = 0, lahm = 0;
 let tab = 'gesten', gruppe = 'Zeige', aktiv = 'offen', eigene = merk.lies('eigene', []), kamera = null;
 hand.tempo = merk.lies('tempo', 60) / 100;
-const sagt = (titel, text = '') => { if (titel) $('titel').textContent = titel; $('sagt').textContent = text; };
+const sagt = (titel, text = '') => { if (titel) $('titel').textContent = titel; $('sagt').textContent = text; hinweis = 0; };      // bleibt stehen; soll der Text wieder verschwinden, danach hinweis setzen
 function markiere(id) { aktiv = id; for (const b of alleKinder(document, '[data-g]')) b.classList.toggle('an', b.dataset.g === id); }
 
 function starte(b) {
-  if (b.art === 'stopp') return stopp();
+  if (b.art === 'stopp') return stopp(); if (b.art === 'griff') return greife(b.id); if (b.art === 'zu') return greifZu(); if (b.art === 'los') return lassLos();
+  const weiter = b.art !== 'folge' && hand.nurArm(b.ziel);               // nur der Arm bewegt sich, die Hand haelt weiter
   kameraAus(); funk.los();
   if (b.art === 'folge') hand.folge(b.liste()); else hand.neueGeste(b.ziel);
-  markiere(b.id); sagt(b.name);
+  if (weiter) return; markiere(b.id); sagt(b.name);
 }
-function stopp() { kameraAus(); funk.stopp(); hand.stopp(); markiere(''); sagt('Gestoppt', funk.an ? 'Die echte Hand hält auch an.' : 'Alle Motoren halten ihre Stellung.'); zeigeRegler(); }
+const markiereDing = () => markiere(hand.ding ? 'ding-' + hand.ding.id : '');
+function stopp() { kameraAus(); funk.stopp(); hand.stopp(); markiereDing(); sagt('Gestoppt', !funk.an ? 'Alle Motoren halten ihre Stellung.' : hand.ding ? `Die echten Motoren sind aus. Halte ${GRIFFE[hand.ding.id].wen} fest.` : 'Die echte Hand hält auch an.'); zeigeRegler(); }
 $('stopp').onclick = stopp;
 
 // ---------------------------------------------------------------- Reiter
@@ -56,6 +58,30 @@ function kachel(id, name, src, tu) { const b = neu('button', 'geste'); b.dataset
 for (const [id, g] of Object.entries(GESTEN)) $('feste').append(kachel(id, g.name, '', () => starte({ art: 'geste', id, ...g })));
 for (const n of [1, 2, 3, 4, 5]) { const b = neu('button', 'knopf', n); b.dataset.g = 'zahl' + n; b.onclick = () => starte({ id: 'zahl' + n, name: String(n), ziel: zahl(n) }); $('zahlen').append(b); }
 for (const [id, g] of Object.entries(FOLGEN)) { const b = neu('button', 'knopf', g.name); b.dataset.g = id; b.onclick = () => starte({ art: 'folge', id, ...g }); $('folgen').append(b); }
+
+// ---------------------------------------------------------------- Greifen
+const PAUSE = 55, WARNUNG = 45, echt = () => funk.an && !!funk.info.motoren;                       // Sekunden: nach 60 s schaltet der ESP32 die Motoren ab, dann fiele das Ding
+const DINGE = Object.entries(GRIFFE).map(([id, g]) => { const b = kachel('ding-' + id, g.name, '', () => { if (hand.griff?.id === id && ['haelt', 'steht'].includes(hand.griff.art)) lassLos(); else greife(id); }); $('dinge').append(b); return [id, b.querySelector('span')]; });
+function greife(id) {
+  const g = hand.griff?.id === id ? hand.griff.art : ''; if (['kommt', 'zu', 'haelt'].includes(g)) return; if (g === 'bereit') return greifZu();
+  kameraAus(); funk.los(); hand.greife(id, echt()); markiere('ding-' + id); sagt(GRIFFE[id].name); document.querySelector(`[data-g="ding-${id}"]`).scrollIntoView({ block: 'nearest' });
+}
+function greifZu() { if (hand.ding?.art !== 'bereit') { sagt('', 'Tippe zuerst auf ein Ding.'); hinweis = alt; return; } funk.los(); hand.zugreifen(); sagt(GRIFFE[hand.griff.id].name); }
+function lassLos(warum = '') { if (!hand.ding) { sagt('', 'Die Hand hält gerade nichts.'); hinweis = alt; return; } kameraAus(); funk.los(); hand.lassLos(); markiere(''); sagt('Losgelassen', warum); if (warum) hinweis = alt + 4000; }
+let griffWar = '';
+/** Schreibt auf die Knoepfe, was der naechste Tipp tut, und sagt, was die Hand haelt. */
+function zeigeGriff() {
+  const g = hand.griff, s = g ? g.id + g.art : hand.daneben ? 'daneben' : '', w = g && GRIFFE[g.id];
+  if (s !== griffWar) {
+    griffWar = s; for (const [id, e] of DINGE) e.textContent = (id === g?.id && { bereit: 'Zugreifen', haelt: 'Loslassen', steht: 'Loslassen' }[g.art]) || GRIFFE[id].name;
+    if (g?.art === 'bereit') sagt('', `Halte ${w.wen} hinein und tippe auf „Zugreifen“.`);
+    if (g?.art === 'haelt') sagt('', `Hält ${w.wen} (${w.gewicht}\u00a0g), gerechnet bis etwa ${w.haelt}\u00a0g.`);
+    if (s === 'daneben') { markiere(''); sagt('', 'Der Daumen kommt nicht hin. Tippe erst auf „Offen“.'); hinweis = alt + 3000; }
+  }
+  if (!g?.fest || !echt()) return;
+  if (g.seit > PAUSE && g.art === 'haelt') lassLos('Die Motoren brauchen jetzt eine Pause.');
+  else if (g.seit > WARNUNG && !g.gewarnt) { g.gewarnt = true; sagt('', g.art === 'haelt' ? `Nimm ${w.wen}, die Hand lässt gleich los.` : `Nimm ${w.wen}, die Motoren gehen gleich aus.`); navigator.vibrate?.(300); }
+}
 const lagenVon = z => { const q = Object.fromEntries(hand.ids.map(i => [i, 0])), { danach, ...r } = z; for (const [k, w] of Object.entries({ ...r, ...danach })) if (k in q) q[k] = hand.begrenzt(k, w); return hand.lagen({ ...q, dreh: 0 }); };
 function zeigeEigene() {
   $('eigene').replaceChildren(...eigene.map((e, i) => {
@@ -77,6 +103,7 @@ $('tempo').oninput = tempo; tempo();
 const GRUPPEN = { D: 'Daumen', Zeige: 'Zeige', Mittel: 'Mittel', Ring: 'Ring', Klein: 'Klein', Arm: 'Arm' }, KURZ = { _g: 'Unten beugen', _v: 'Vorn beugen', _s: 'Seitlich', D_sw: 'Schwenken', D_ro: 'Rollen', D_s: 'Seitlich', D_g: 'Unten beugen', D_v: 'Spitze beugen', dreh: 'Unterarm drehen', hgb: 'Handgelenk beugen', hgs: 'Handgelenk seitlich', wo: 'Handfläche wölben' };
 const idsVon = g => g === 'Arm' ? ['dreh', 'hgb', 'hgs', 'wo'] : hand.ids.filter(i => i.startsWith(g + '_'));
 let schieber = {};
+function vonHand(ziel) { const weiter = hand.nurArm(ziel); hand.wunsch(ziel); if (!weiter) { markiere(''); sagt('Von Hand'); } }                  // haelt die Hand etwas, darf sich nur der Arm bewegen
 for (const [g, n] of Object.entries(GRUPPEN)) { const b = neu('button', '', n); b.dataset.gr = g; b.onclick = () => { gruppe = g; zeigeRegler(true); }; $('gruppen').append(b); }
 function zeigeRegler(bauen) {
   if (bauen || !Object.keys(schieber).length || !(idsVon(gruppe)[0] in schieber)) {
@@ -85,7 +112,7 @@ function zeigeRegler(bauen) {
       const b = hand.bew[id], w = neu('div', 'regler'), l = neu('label'), o = neu('output'), e = neu('input'), s = neu('small');
       Object.assign(e, { type: 'range', id: 'r_' + id, min: b.von, max: b.bis, step: 1 }); l.htmlFor = e.id;
       l.append(neu('span', '', KURZ[id] || KURZ[id.slice(-2)]), o); w.append(l, e, s);
-      e.oninput = () => { kameraAus(); funk.los(); hand.wunsch({ [id]: +e.value }); markiere(''); sagt('Von Hand'); werte(id); };
+      e.oninput = () => { kameraAus(); funk.los(); vonHand({ [id]: +e.value }); werte(id); };
       schieber[id] = { e, o, s }; return w;
     }));
   }
@@ -96,7 +123,7 @@ function werte(id) {
   const t = soll + (hand.bew[id].einheit === '%' ? ' %' : '°'); if (o.textContent !== t) o.textContent = t;
   const steht = Math.abs(ist - soll) > 2 && Math.abs(hand.v[id]) < 1, x = steht ? 'Hält bei ' + ist + (hand.bew[id].einheit === '%' ? ' %' : '°') + ' an' : ''; if (s.textContent !== x) s.textContent = x;
 }
-$('null').onclick = () => { kameraAus(); funk.los(); hand.wunsch(Object.fromEntries(idsVon(gruppe).map(i => [i, 0]))); markiere(''); sagt('Von Hand'); zeigeRegler(); };
+$('null').onclick = () => { kameraAus(); funk.los(); vonHand(Object.fromEntries(idsVon(gruppe).filter(i => !hand.ding || i !== 'wo').map(i => [i, 0]))); zeigeRegler(); };
 
 // ---------------------------------------------------------------- Motoren
 let gewaehlt = 0;
@@ -119,7 +146,7 @@ const NORMAL = [1500, 1000, 0, 0, 1800, 0], BRAUCHT = hand.motoren.map((m, i) =>
 });
 const grad = w => Math.round(w) + '°', enden = k => k[2] ? [180 - k[4] / 10, 180 - k[3] / 10] : [k[3] / 10, k[4] / 10];   // Enden in den Winkeln dieser Seite: Andersherum zaehlt der Motor von der anderen Seite
 function richteMotor(nr) {
-  kameraAus(); hand.stopp(); markiere(''); const m = hand.motoren[nr - 1]; $('richten').offen = true; $('richten').hidden = false; zeilen[nr - 1].b.after($('richten'));
+  kameraAus(); hand.stopp(); hand.griff = null; stelle(); markiere(''); const m = hand.motoren[nr - 1]; $('richten').offen = true; $('richten').hidden = false; zeilen[nr - 1].b.after($('richten'));
   $('rname').textContent = `Motor ${nr}: ${zeilen[nr - 1].b.querySelector('span').textContent}`; fahre(nr, m.einbau_grad); zeilen[nr - 1].b.scrollIntoView({ block: 'start' });
 }
 function fahre(nr, w) { funk.richte(nr, Math.max(0, Math.min(180, w))); zeigeRichten(); }
@@ -221,7 +248,7 @@ function versteh(satz) {
   const b = befehl(satz), li = neu('li'); li.append(neu('span', '', '„' + satz + '“'), neu('b', '', b ? b.name : 'nicht verstanden')); $('verlauf').prepend(li); while ($('verlauf').children.length > 6) $('verlauf').lastChild.remove();
   if (b) starte(b); return b;
 }
-if (!SR) { $('hoeren').hidden = true; $('sprachtext').textContent = 'Dieser Browser kann nicht zuhören. Tippe deinen Befehl, zum Beispiel „Faust“, „Daumen hoch“ oder „drei“.'; }
+if (!SR) { $('hoeren').hidden = true; $('sprachtext').textContent = 'Dieser Browser kann nicht zuhören. Tippe deinen Befehl, zum Beispiel „Faust“, „drei“ oder „Nimm den Ball“.'; }
 $('hoeren').onclick = () => {
   if (ohr) { ohr.stop(); return; }
   const o = ohr = new SR(); o.lang = 'de-DE'; o.interimResults = false; o.maxAlternatives = 3; o.continuous = false; $('hoeren').textContent = 'Ich höre zu …';
@@ -240,7 +267,10 @@ const AUS = {
   fassung: 'Das Programm auf dem ESP32 passt nicht zu dieser App. Lade das neue Programm auf den ESP32.',
   weg: 'Die Verbindung ist abgerissen und kam nicht wieder. Die Hand hat angehalten.',
 };
-const funk = new Funk({ ids: hand.ids, merk, neu: () => { zeigeFunk(); zeigeRichten(); }, uebernimm: q => { hand.wunsch(q); hand.setzeStellung(q, true); hand.liveArt = null; if (!kamera) markiere(''); stelle(); zeigeRegler(); },
+const funk = new Funk({ ids: hand.ids, merk, neu: () => { zeigeFunk(); zeigeRichten(); }, uebernimm: (q, an) => {
+    const hakt = !kamera && hand.phasen.length && funk.hand === 'verloren'; hand.uebernimm(q, an); if (!kamera) markiereDing(); stelle(); zeigeRegler();
+    if (hakt) { sagt('Angehalten', 'Der Funk hat kurz gehakt. Tippe noch einmal.'); hinweis = alt + 4000; }
+  },
   gesperrt: w => { const n = [...new Set(w.filter(Boolean).map(g => Hand.teilName(g).replace(/^d(en|ie) /, '').replace('kleinen', 'kleiner')))]; sagt('Gestoppt', `Der Aufpasser der echten Hand hat angehalten, sonst stößt etwas zusammen${n.length ? ` (${n.join(' und ')})` : ''}. Beim nächsten Tippen geht es weiter.`); hinweis = alt + 4000; } });
 let warAn = false, wach = null;
 function zeigeFunk() {
@@ -288,11 +318,11 @@ if (!self.claude && navigator.serviceWorker) {
 }
 
 // ---------------------------------------------------------------- Uhr
-function stelle() { bild.stelle(hand.lagen(), hand.motorWinkel(), hand.motoren); }
+function stelle() { bild.stelle(hand.lagen(hand.sicht()), hand.motorWinkel(), hand.motoren); bild.ding(hand.griff); }
 function schritt(t) {
   const dt = Math.min(0.1, (t - alt) / 1000 || 0); alt = t;
   let rest = dt, vor = false; while (rest > 1e-4) { const s = Math.min(rest, 1 / 60); vor = hand.schritt(s) || vor; rest -= s; }
-  funk.takt(t, hand.q);
+  funk.takt(t, hand.q); zeigeGriff();
   if (vor) { stelle(); lahm = dt > 0.05 ? lahm + 1 : Math.max(0, lahm - 1); if (lahm > 25) { lahm = -1e9; bild.sparsam(); } }        // langsames Handy: weniger Pixel und Schatten
   const sperre = new Set(hand.ids.some(k => Math.abs(hand.ziel[k] - hand.q[k]) > 3) ? Object.values(hand.gesperrt) : []); bild.melde(sperre);
   if (sperre.size && !hand.phasen.length && !kamera) { const g = [...sperre][0]; sagt('', 'Berührt ' + Hand.teilName(g) + ', darum geht es hier nicht weiter.'); hinweis = t; } else if (hinweis && t - hinweis > 1800) { $('sagt').textContent = ''; hinweis = 0; }
@@ -313,4 +343,5 @@ const start = d => {
 self.claude?.hot?.snapshot?.(() => ({ tab, q: hand.q, titel: $('titel').textContent, aktiv }));
 if (self.claude?.hot?.ready) self.claude.hot.ready(start); else start(self.claude?.hot?.data);
 $('laden').remove(); if (!/still/.test(location.search)) requestAnimationFrame(lauf);
-const ids = Object.keys(GESTEN); (function kleine(i) { if (i >= ids.length) return; const src = bild.miniatur(lagenVon(GESTEN[ids[i]].ziel)); document.querySelector(`[data-g="${ids[i]}"] img`).src = src; setTimeout(kleine, 0, i + 1); })(0);
+const kleine = [...Object.entries(GESTEN).map(([id, g]) => [id, lagenVon(g.ziel)]), ...Object.entries(GRIFFE).map(([id, g]) => ['ding-' + id, lagenVon(g.zu), 240, id])];
+(function male(i) { if (i >= kleine.length) return; const [id, ...wie] = kleine[i]; document.querySelector(`[data-g="${id}"] img`).src = bild.miniatur(...wie); setTimeout(male, 0, i + 1); })(0);

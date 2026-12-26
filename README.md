@@ -3,9 +3,10 @@
 Eine steuerbare 3D-Roboterhand im Browser. Sie zeigt eine Hand aus dem 3D-Drucker mit 24 kleinen Motoren, bevor sie gebaut ist.
 
 - **Gesten**: Faust, Peace, OK, Daumen hoch, Zahlen und kleine Abläufe
+- **Greifen**: Ball, Flasche, Becher, Stift, Ei oder Apfel antippen, dann greift die Hand zu und hält fest
 - **Regler**: jedes Gelenk einzeln
 - **Kamera**: Die Roboterhand macht deine eigene Hand nach.
-- **Sprache**: zum Beispiel „Faust“ oder „Zeigefinger beugen“
+- **Sprache**: zum Beispiel „Faust“, „Zeigefinger beugen“ oder „Nimm den Ball“
 - **Motoren**: zeigt, welcher Motor gerade was tut
 - **Echte Hand**: verbindet sich über WLAN mit einem ESP32
 - **Bauen**: 3D-Anleitung in 90 Schritten, mit jedem Teil, jeder Schraube und dem passenden Werkzeug
@@ -39,6 +40,14 @@ Platine A (Adresse 0x40) hat Motor 1–12 an Kanal 1–12, Platine B (0x41, Löt
 
 In der App stellt man unter „Motoren“, „Motoren einrichten“ jeden Motor einmal ein: Mitte, Weg, Enden und Richtung. Bei den Motoren, die einen Finger beugen, geht auch „Fester zugreifen“. Der ESP32 merkt sich das.
 
+### Greifen mit der echten Hand
+
+1. Ein Ding antippen: Die Hand macht auf und wartet.
+2. Das Ding hineinhalten wie im Bild und auf „Zugreifen“ tippen. Drehen und Handgelenk gehen auch, während sie hält.
+3. „Loslassen“ tippen. Nach 45 Sekunden warnt die App, nach 55 lässt die Hand von selbst los, weil die Motoren eine Pause brauchen.
+
+Bei „Stopp“ gehen die Motoren aus, dann hält nichts mehr fest. Die Griffe sind gerechnet, noch nicht mit einer echten Hand gemessen. Wie sie entstehen, steht in [griffe/LIESMICH.md](griffe/LIESMICH.md).
+
 Das Programm füllt den normalen Speicherplatz zu 98 %. Wird es größer, in der Arduino IDE unter Werkzeuge, „Partition Scheme“ die Einstellung „Huge APP“ wählen.
 
 Das geht mit Chrome ab Fassung 142 auf Android und am PC. Firefox und Safari (auch jeder Browser auf dem iPhone) lassen eine `https`-Seite nicht an Geräte im WLAN.
@@ -70,6 +79,8 @@ Die Schrift kommt von Google Fonts. Für die Sprache nutzt der Browser seinen ei
 | `web/kern.js` | Rechenkern: Gelenke, Bewegungen, Aufpasser, Daumen-Wege |
 | `web/kamera.js` | Übersetzt 21 Hand-Punkte in Bewegungen |
 | `web/bild.js`, `web/app.js` | 3D-Bild und Bedienung |
+| `web/griffe.js`, `web/dinge.js` | die sechs Griffe und die 3D-Formen der Dinge |
+| `griffe/` | rechnet die Griffe aus und prüft, ob sie halten |
 | `web/hand_daten.json`, `web/hand_netze.bin` | Form und Maße, erzeugt von `bau_daten.py` aus der Konstruktion (die liegt nicht in diesem Repository) |
 | `web/bauen.html`, `web/bauen.js` | Bauanleitung in 3D |
 | `web/kabel.js` | Kabelplan in 3D: 46 Einträge (Strom, Daten, Motoren), jedes Kabel von wo nach wo. Öffnen: Bauen → Übersicht → Kabelplan, oder `web/bauen.html?kabel=m05` |
@@ -86,9 +97,10 @@ Die Schrift kommt von Google Fonts. Für die Sprache nutzt der Browser seinen ei
 node test_kern.mjs faust
 node test_wechsel.mjs 0
 node test_kamera.mjs
+node test_greifen.mjs
 ```
 
-`esp32/test_logik.cpp` prüft die Rechenlogik des ESP32 auf dem PC (mit g++ übersetzen). `test_esp.mjs` vergleicht sie mit der App und lässt sie alle Gesten, abgebrochene Befehle und Kamera-Bewegungen nachfahren. `test_funk.mjs` spielt App und nachgebauten ESP32 zusammen durch.
+`esp32/test_logik.cpp` prüft die Rechenlogik des ESP32 auf dem PC (mit g++ übersetzen). `test_esp.mjs` vergleicht sie mit der App und lässt sie alle Gesten, Griffe, abgebrochene Befehle und Kamera-Bewegungen nachfahren. `test_funk.mjs` spielt App und nachgebauten ESP32 zusammen durch.
 
 `zusammenbau/folge.py` enthält die Reihenfolge und alle Texte der Bauanleitung. `pruefen.py` rechnet nach, ob jedes Teil, jede Schraube und der Inbus-Schlüssel an seinen Platz kommen. `test_bauen.mjs` sucht die besten Blickwinkel und spielt die Seite durch.
 `zusammenbau/kabel.py` rechnet alle Kabelwege und prüft sie: nichts stößt an, die Schaltung hat keinen Kurzschluss, jede Klemme hat genug Plätze, alles passt durch das Rohr im Drehteller. Kabeldicke und Stecker-Maße sind angenommen, bis die echten Teile gemessen sind.

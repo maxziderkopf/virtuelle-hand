@@ -1,15 +1,16 @@
-// Sucht fuer jede Geste mit angelegtem Daumen einen sauberen, kurzen Weg (Daumen-Ruhe -> Ziel, Finger schon in Stellung).
-// node suche_wege.mjs <geste>  -> eine Zeile JSON;   node suche_wege.mjs alle <datei...>  -> web/wege.js
+// Sucht fuer jede Geste mit angelegtem Daumen und fuer jeden Griff einen sauberen, kurzen Weg (Daumen-Ruhe -> Ziel, Finger schon in Stellung).
+// node suche_wege.mjs <geste oder griff>  -> eine Zeile JSON;   node suche_wege.mjs alle <datei...>  -> web/wege.js (was nicht dabei ist, bleibt wie es war)
 import fs from 'node:fs';
-import { Hand, GESTEN, zahl } from './web/kern.js';
+import { Hand, GESTEN, GRIFFE, zahl } from './web/kern.js';
+import { FERTIGE_WEGE } from './web/wege.js';
 const K = ['D_sw', 'D_ro', 'D_s', 'D_g', 'D_v'], W = [-11.6, -19.8, 0, 0, 0], [, , was, ...rest] = process.argv;
 if (was === 'alle') {
-  const L = rest.map(f => JSON.parse(fs.readFileSync(f, 'utf8')));
+  const neu = rest.map(f => JSON.parse(fs.readFileSync(f, 'utf8'))), L = [...FERTIGE_WEGE.map(w => neu.find(n => n.id === w.id) ?? w), ...neu.filter(n => !FERTIGE_WEGE.some(w => w.id === n.id))];
   fs.writeFileSync('web/wege.js', '// Erzeugt von suche_wege.mjs: Daumen-Wege (schwenken, rollen, seitlich, unten beugen, Spitze beugen in Grad)\nexport const FERTIGE_WEGE = [\n' + L.map(w => '  ' + JSON.stringify(w)).join(',\n') + ',\n];\n');
   console.log(L.map(w => w.id + ' ' + w.sek + ' s, ' + w.p.length + ' Punkte, Luft ' + w.luft).join('\n'));
 } else {
   const d = JSON.parse(fs.readFileSync('web/hand_daten.json', 'utf8')), b = fs.readFileSync('web/hand_netze.bin');
-  const h = new Hand(d, b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), z = was.startsWith('zahl') ? zahl(+was[4]) : GESTEN[was].ziel;
+  const h = new Hand(d, b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), z = was.startsWith('zahl') ? zahl(+was[4]) : GESTEN[was]?.ziel ?? GRIFFE[was].vor;
   h.setzeStellung({ ...z, danach: undefined }, true); const ziel = K.map(k => h.q[k]); K.forEach((k, i) => { h.q[k] = W[i]; });
   const v = K.map(k => 300 / Math.max(.25, h.grad_je[k])), T = w => w.slice(1).reduce((t, x, i) => t + Math.max(...x.map((y, j) => Math.abs(y - w[i][j]) / v[j])), 0);
   // 1 Flutung auf dem Raster vom Ziel zur Ruhe, 2 viele Male zufaellig kuerzen, den schnellsten Weg behalten

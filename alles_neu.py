@@ -52,7 +52,8 @@ if __name__ == '__main__':
     parallel(lambda: lauf('Virtuelle Hand', *PY, 'bau_daten.py'), anleitung)
     lauf('Zahlen für den ESP32', 'node', 'esp32/daten.mjs'); blicke(); fassung()
     gut = all(parallel(lambda: lauf('Test Rechenkern', 'node', 'test_kern.mjs', pflicht=False), lambda: lauf('Test Bauanleitung', 'node', 'test_bauen.mjs', 'test', pflicht=False),
-                       lambda: lauf('Test Kamera', 'node', 'test_kamera.mjs', pflicht=False), *[lambda t=t: lauf('Test Gesten-Wechsel %d' % t, 'node', 'test_wechsel.mjs', str(t), pflicht=False) for t in (0, 3)]))
+                       lambda: lauf('Test Kamera', 'node', 'test_kamera.mjs', pflicht=False), *[lambda t=t: lauf('Test Gesten-Wechsel %d' % t, 'node', 'test_wechsel.mjs', str(t), pflicht=False) for t in (0, 3)],
+                       *[lambda t=t: lauf('Test Greifen %d' % t, 'node', 'test_greifen.mjs', str(t), '3', pflicht=False) for t in range(3)]))                    # klemmt es hier nach einer Aenderung an Fingern oder Daumen: griffe/LIESMICH.md
     stand = subprocess.run(['git', 'diff', '--name-only', 'HEAD', '--', *vorher], cwd=HIER, capture_output=True).stdout.decode('utf-8', 'replace').split()        # gegen den hochgeladenen Stand, nicht gegen den letzten Lauf
     neu = [f for f in vorher if f in stand]; print('\nGeändert:', ', '.join(neu) or 'nichts')
     if 'esp32/roboterhand/handdaten.h' in neu: print('ESP32: Zahlen geändert, neu bespielen und test_esp.mjs laufen lassen.')

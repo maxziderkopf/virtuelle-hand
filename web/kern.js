@@ -5,7 +5,11 @@
 export const FINGER = ['Zeige', 'Mittel', 'Ring', 'Klein'];
 export const FINGER_NAME = { Zeige: 'Zeigefinger', Mittel: 'Mittelfinger', Ring: 'Ringfinger', Klein: 'Kleiner Finger', D: 'Daumen' };
 import { FERTIGE_WEGE } from './wege.js';
+import { GRIFFE } from './griffe.js';
+export { GRIFFE };
 const DAUMEN = ['D_sw', 'D_ro', 'D_s', 'D_g', 'D_v'];
+const ARM = ['dreh', 'hgb', 'hgs'], GREIFER = ['wo', ...FINGER.flatMap(n => [n + '_g', n + '_v', n + '_s']), ...DAUMEN];      // alles, was beim Greifen mitmacht
+const HOLEN = 0.9, GEHEN = 0.6, FALLEN = 0.35;                                            // Sekunden: Ding kommt in die Hand, wird weggenommen, faellt heraus
 const MOTOR_TEMPO = 300;      // Grad je Sekunde bei Tempo 1 (SG90 leer bis ca. 600)
 const ANLAUF = 0.18;          // Sekunden bis zum vollen Tempo
 const LUFT = 0.25;            // mm Mindest-Abstand zwischen harten Teilen
@@ -44,12 +48,13 @@ export class Hand {
     this.waechter = true;
     this.gesperrt = {};                                           // Gruppe -> Name des Teils, an das sie stossen wuerde
     this.phasen = [];
+    this.griff = null;                                            // Ding in der Hand: { id, art, da: 0 weg .. 1 in der Hand, fest: 1 = Finger liegen an, seit: so viele Sekunden schon }
     this._motoren();
     this._felder(puffer);
     this.setzeStellung(GESTEN.offen.ziel, true);
     this.wege = new Map();
     for (const w of FERTIGE_WEGE) {                               // vorher gruendlich gesucht (suche_wege.mjs), fuer hin und zurueck
-      const g = w.id.startsWith('zahl') ? zahl(+w.id[4]) : GESTEN[w.id].ziel, alt = this.q;
+      const g = w.id.startsWith('zahl') ? zahl(+w.id[4]) : GESTEN[w.id]?.ziel ?? GRIFFE[w.id].vor, alt = this.q;
       this.q = { ...this.q, ...Object.fromEntries(Object.entries(g).filter(([k]) => k in this.bew)) };
       const a = w.p[0], b = w.p.at(-1);
       this.wege.set(this._schluessel(a, b), w.p); this.wege.set(this._schluessel(b, a), [...w.p].reverse());
@@ -161,8 +166,14 @@ export class Hand {
     if (sofort) { this.q = { ...this.ziel }; for (const k of this.ids) this.v[k] = 0; }
   }
   /** Regler oder Kamera: direkt hin, der Waechter passt auf. */
-  wunsch(ziel) { this.phasen = []; this.bahn = null; this.vorher = null; this.setzeStellung(ziel); }
-  stopp() { this.phasen = []; this.bahn = null; this.ziel = { ...this.q }; for (const k of this.ids) this.v[k] = 0; }
+  wunsch(ziel) {
+    if (this.nurArm(ziel)) return this.setzeStellung(ziel);
+    this.phasen = []; this.bahn = null; this.vorher = null; this._faellt(); this.setzeStellung(ziel);
+  }
+  /** Das Ding in der Hand oder null (auch, wenn es schon faellt). */
+  get ding() { return this.griff?.art === 'faellt' ? null : this.griff; }
+  /** Alles bleibt stehen. Was die Hand haelt, haelt sie weiter. */
+  stopp() { this.phasen = []; this.bahn = null; this.ziel = { ...this.q }; for (const k of this.ids) this.v[k] = 0; if (this.ding && this.ding.art !== 'haelt') this.ding.art = 'steht'; }
 
   /** Geste: Daumen auf seinem Weg heraus -> Finger -> Daumen auf seinem Weg hinein -> (danach) letzter Finger dazu. */
   geste(ziel, warte = 0) {
@@ -195,6 +206,7 @@ export class Hand {
   }
   /** Kamera: Finger folgen laufend, der Daumen wechselt zwischen festen Haltungen (art) auf geplanten Wegen. */
   live(finger, daumen, art) {
+    if (this.ding) { if (!['auf', 'geht'].includes(this.ding.art)) this.lassLos(); return; }      // erst loslassen, dann nachmachen
     this.istLive = true;
     if (this.bahn) return;                                          // der Daumen faehrt gerade seinen Weg, die Finger warten
     if (this.phasen.length) {
@@ -207,16 +219,60 @@ export class Hand {
     this.setzeStellung(art === 'frei' ? { ...finger, ...daumen } : finger);
   }
   /** Knopf oder Sprache: alles Laufende abbrechen und die Geste fahren. */
-  neueGeste(ziel) { this.phasen = []; this.bahn = null; this.istLive = false; this.geste(ziel); }
-  folge(liste) { this.phasen = []; this.bahn = null; this.istLive = false; for (const [z, w] of liste) this.geste(z, w); }
+  neueGeste(ziel) { if (this.nurArm(ziel)) return this.setzeStellung(ziel); this._abbruch(); this.geste(ziel); }
+  folge(liste) { this._abbruch(); for (const [z, w] of liste) this.geste(z, w); }
+  /** Alles Laufende abbrechen. Haelt die Hand etwas, laesst sie es zuerst los. */
+  _abbruch() { this.phasen = []; this.bahn = null; this.istLive = false; if (this.ding) this._gibt(); }
+
+  // -------------------------------------------------------------- Greifen (fertige Griffe aus griffe.js)
+  /** Hand passend oeffnen, das Ding kommt hinein, alle Finger und der Daumen schliessen gemeinsam und ziehen fest.
+      mitHand: echte Hand. Sie wartet offen, bis ein Mensch das Ding hineinhaelt und zugreifen() kommt. */
+  greife(id, mitHand = false) {
+    const g = GRIFFE[id], art = a => () => { this.griff.art = a; }, bei = p => GREIFER.every(k => Math.abs(this.q[k] - p[k]) < 1);
+    this._abbruch(); this.daneben = false; this.geste(g.vor);
+    this.phasen.push({ ziel: {}, bis: 1, warte: HOLEN, los1: () => { if (bei(g.vor)) this.griff = { id, art: 'kommt', da: 0, fest: 0, seit: 0 }; else { this.phasen = []; this.daneben = true; } }, lauf: u => { if (this.griff) this.griff.da = weich(u); } });
+    if (mitHand) this.phasen.push({ ziel: {}, bis: 1, warte: Infinity, wartet: true, los1: art('bereit') });
+    this.phasen.push({ ziel: { ...g.druck }, bis: 1, griff: [g.zu, g.druck], nochmal: true, los1: art('zu'), ende: () => { this.griff.art = bei(g.druck) ? 'haelt' : 'steht'; } });
+  }
+  zugreifen() { const p = this.phasen[0]; if (p?.wartet) p.warte = 0; }
+  /** Finger auf demselben Weg wieder oeffnen, das Ding wird weggenommen. */
+  lassLos() { if (!this.ding) return false; this._abbruch(); return true; }
+  _gibt() {
+    const g = this.griff, { vor, zu } = GRIFFE[g.id], da = g.da; g.art = 'auf'; this.vorher = null;
+    this.phasen.push({ ziel: { ...vor }, bis: 1, griff: g.fest ? [zu, vor] : [vor], auf: true, nochmal: true });
+    this.phasen.push({ ziel: {}, bis: 1, warte: GEHEN * da, los1: () => { g.art = 'geht'; }, lauf: u => { g.da = da * (1 - weich(u)); }, ende: () => { this.griff = null; } });
+    this.phasen.push({ ziel: DAUMEN_WEG, bahn: true, bis: 0.99 });                          // Daumen auf seinem fertigen Weg zurueck, dann ist die Hand frei fuer alles
+  }
+  /** Das Ding faellt heraus: jemand bewegt einen Finger von Hand, oder die echten Motoren sind aus. */
+  _faellt() { const g = this.ding; if (!g) return; if (g.da) Object.assign(g, { art: 'faellt', ab: g.da, war: g.fest }); else this.griff = null; }
+  /** So steht die echte Hand (neu verbunden oder angehalten). Das Ding bleibt nur in der Hand, wenn die Motoren an sind und sie noch fast genauso zugreift. */
+  uebernimm(q, motorenAn) {
+    const g = this.ding, bleibt = g && motorenAn && GREIFER.every(k => Math.abs(q[k] - this.q[k]) < 5);
+    this.phasen = []; this.bahn = null; this.vorher = null; this.liveArt = null; this.setzeStellung(q, true);
+    if (!bleibt) this._faellt(); else if (g.art !== 'haelt') g.art = 'steht';
+  }
+  /** Der Arm darf sich bewegen, waehrend die Hand etwas haelt. */
+  nurArm(ziel) { return !!this.ding && Object.keys(ziel).every(k => ARM.includes(k)); }
+  /** So sieht die Hand aus: das Ding haelt die Finger auf, auch wenn die Motoren schon fester ziehen. */
+  sicht() {
+    const f = this.griff?.fest; if (!f) return this.q;
+    const { zu } = GRIFFE[this.griff.id], o = { ...this.q }; for (const k of GREIFER) o[k] += (zu[k] - o[k]) * f; return o;
+  }
+  /** Alle Finger und der Daumen gemeinsam auf einer geraden Linie: genau so ist der Griff gerechnet und geprueft. */
+  _griffbahn(punkte, auf) {
+    const p = [this.q, ...punkte].map(x => GREIFER.map(k => x[k])), v = GREIFER.map(k => MOTOR_TEMPO / Math.max(0.25, this.grad_je[k]));
+    const dauer = p.slice(1).map((x, i) => 1.5 * Math.max(...x.map((w, j) => Math.abs(w - p[i][j]) / v[j])));
+    return { p, ks: GREIFER, alle: true, auf, dauer, T: dauer.reduce((x, y) => x + y, 0), t: 0, v: 0 };
+  }
 
   _phasen(dt) {
     const p = this.phasen[0];
     if (!p) return;
     this.letzteHilfe = p.nochmal || false;
     if (!p.los) {
-      p.los = true; p.start = { ...this.q }; p.zeit = 0; p.ruhe = 0;
+      p.los = true; p.start = { ...this.q }; p.zeit = 0; p.ruhe = 0; p.los1?.();
       if (p.bahn) this.bahn = this._bahn(p.ziel);
+      if (p.griff) this.bahn = this._griffbahn(p.griff, p.auf);
       this.setzeStellung(p.ziel);
     }
     p.zeit += dt;
@@ -233,14 +289,19 @@ export class Hand {
       this.phasen.splice(n, 1, { ziel: DAUMEN_WEG, bahn: true, bis: 0.99, nochmal: true }, ...(FINGER.some(k => this.gesperrt[k] && !this.gesperrt[k].startsWith('D_')) ? [{ ziel: SPREIZ, bis: 0.9, nochmal: true }, { ziel: { ...finger, ...SPREIZ }, bis: 0.99, nochmal: true }] : []), { ziel: finger, bis: 0.99, nochmal: true }, { ziel: daumen, bahn: true, bis: 1, warte: p.warte, nochmal: true });
       return;
     }
-    if (rest <= 1 - p.bis + 0.01 || (steht && p.zeit > 0.4 && !this.bahn)) p.ruhe += dt;
-    if (p.ruhe > (p.warte || 0)) this.phasen.shift();
+    if (rest <= 1 - p.bis + 0.01 && !(p.griff && this.bahn) || (steht && p.zeit > 0.4 && !this.bahn)) p.ruhe += dt;
+    p.lauf?.(p.warte > 0 ? Math.min(1, p.ruhe / p.warte) : 1);
+    if (p.ruhe > (p.warte || 0)) { this.phasen.shift(); p.ende?.(); }
   }
 
   /** Ein Zeitschritt (Sekunden). */
   schritt(dt) {
     dt = Math.min(dt, 0.04);
+    const g = this.griff, da = g?.da, fest = g?.fest;
     this._phasen(dt);
+    if (this.griff?.fest) this.griff.seit += dt;
+    if (g?.art === 'faellt') { g.da -= g.ab * dt / FALLEN; g.fest = g.war * Math.max(0, g.da / g.ab); if (g.da <= 0) this.griff = null; }
+    const ding = this.griff !== g || g?.da !== da || g?.fest !== fest;             // das Ding bewegt sich, auch wenn die Finger stehen
     const neu = {};
     let bewegt = false;
     for (const k of this.ids) {
@@ -253,25 +314,30 @@ export class Hand {
       if (neu[k] !== this.q[k]) bewegt = true;
     }
     const B = this.bahn, vorT = B?.t;
-    if (B) {                                                      // Daumen faehrt seinen gesuchten Weg gemeinsam ab
+    if (B) {                                                      // Daumen (oder beim Greifen alle) faehrt seinen gesuchten Weg gemeinsam ab
       B.v = Math.min(this.tempo, B.v + dt * this.tempo / ANLAUF, 0.06 + Math.sqrt(2 * Math.max(0, B.T - B.t) * this.tempo / ANLAUF));
       B.t = Math.min(B.T, B.t + B.v * dt);
       let i = 0, t = B.t;
       while (i < B.dauer.length - 1 && t > B.dauer[i]) t -= B.dauer[i++];
       const u = B.dauer[i] > 0 ? Math.min(1, t / B.dauer[i]) : 1;
-      DAUMEN.forEach((k, j) => { neu[k] = B.p[i][j] + (B.p[i + 1][j] - B.p[i][j]) * u; if (neu[k] !== this.q[k]) bewegt = true; });
+      B.ks.forEach((k, j) => { neu[k] = B.p[i][j] + (B.p[i + 1][j] - B.p[i][j]) * u; if (neu[k] !== this.q[k]) bewegt = true; });
     }
     this.gesperrt = {};
-    if (!bewegt) { for (const k of this.ids) this.v[k] = 0; if (B && B.t >= B.T) this.bahn = null; return !!this.bahn; }
+    if (!bewegt) { for (const k of this.ids) this.v[k] = 0; if (B && B.t >= B.T) this.bahn = null; if (B?.alle) this._anliegen(B); return !!this.bahn || ding; }
     const alt = { ...this.q };
     for (const k of ['dreh', 'hgb', 'hgs']) this.q[k] = neu[k];                    // stossen nirgends an (geprueft)
-    for (const gr of ['wo', ...FINGER, 'D']) {
+    if (B?.alle) {                                                // Greifen: alle zusammen, darum auch die ganze Haltung auf einmal pruefen
+      const probe = { ...this.q }; for (const k of B.ks) probe[k] = neu[k];
+      const e = this.waechter ? this.engste(probe, null) : { d: 1 };
+      if (e.d >= -0.1 || e.d >= this.engste(this.q, null).d - 1e-4) this.q = probe; else this.gesperrt[e.paar.ga] = e.paar.b;
+    } else for (const gr of ['wo', ...FINGER, 'D']) {
       const ks = gr === 'wo' ? ['wo'] : gr === 'D' ? DAUMEN : [gr + '_s', gr + '_g', gr + '_v'];
       if (ks.every(k => neu[k] === this.q[k])) continue;
       this._gruppe(gr, ks, neu, gr === 'D' && B ? 0.08 : 0);
     }
     if (B) {
-      if (DAUMEN.every(k => this.q[k] === neu[k])) { B.klemmt = 0; if (B.t >= B.T) this.bahn = null; }
+      if (B.ks.every(k => this.q[k] === neu[k])) { B.klemmt = 0; if (B.t >= B.T) this.bahn = null; if (B.alle) this._anliegen(B); }
+      else if (B.alle) { B.t = vorT; B.v = 0; B.klemmt = (B.klemmt || 0) + dt; if (B.klemmt > 0.5) { this.bahn = null; this.ziel = { ...this.q }; } }
       else {                                                      // ein Finger ist noch im Weg: auf dem Weg warten, nie hinterherspringen
         for (const k of DAUMEN) this.q[k] = alt[k];
         B.t = vorT; B.v = 0; B.klemmt = (B.klemmt || 0) + dt;
@@ -281,6 +347,9 @@ export class Hand {
     for (const k of this.ids) this.v[k] = (this.q[k] - alt[k]) / dt;
     return true;
   }
+
+  /** Merkt sich, ob die Finger gerade am Ding anliegen (zwischen "zu" und "druck"). */
+  _anliegen(B) { if (this.griff) this.griff.fest = +(B.dauer.length > 1 && (B.auf ? B.t < B.dauer[0] : B.t > B.dauer[0])); }
 
   // -------------------------------------------------------------- Weg-Suche fuer den Daumen (5 Bewegungen, Finger stehen still)
   _bahn(ziel) {
@@ -292,7 +361,7 @@ export class Hand {
     this.q = echt; this.bahnGefunden = !!weg;
     const p = weg ? [a, ...weg.slice(1, -1), b] : [a, b], v = DAUMEN.map(k => MOTOR_TEMPO / Math.max(0.25, this.grad_je[k]));
     const dauer = p.slice(1).map((x, i) => Math.max(...x.map((w, j) => Math.abs(w - p[i][j]) / v[j])));
-    return { p, dauer, T: dauer.reduce((x, y) => x + y, 0), t: 0, v: 0, ziel, nochmal: 0 };
+    return { p, ks: DAUMEN, dauer, T: dauer.reduce((x, y) => x + y, 0), t: 0, v: 0, ziel, nochmal: 0 };
   }
   _daumenFrei(x, luft) {
     const q = { ...this.q };
@@ -385,6 +454,7 @@ export class Hand {
 // ---------------------------------------------------------------- Gesten
 const SPREIZ = { Zeige_s: 8, Mittel_s: 1, Ring_s: -6, Klein_s: -14 };
 const NUR_DAUMEN = new Set(['D']);
+const weich = u => u * u * (3 - 2 * u);
 const greift = q => q.D_sw > 8 || Math.abs(q.D_ro) > 35 || q.D_g > 25 || q.D_v > 30;
 const DAUMEN_WEG = { D_sw: -11.6, D_ro: -19.8, D_s: 0, D_g: 0, D_v: 0 };
 const fi = (n, g, v, s) => ({ [n + '_g']: g, [n + '_v']: v, [n + '_s']: s });
@@ -428,7 +498,11 @@ function einzeln(t) {
 /** Gesprochener oder getippter Satz -> { art, id, name, ziel | liste } oder null. Das laengste passende Wort gewinnt. */
 export function befehl(satz) {
   const t = ' ' + String(satz).toLowerCase().replace(/[!?.,;:]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
-  if (/ (stopp|stop|halt|anhalten) /.test(t)) return { art: 'stopp', name: 'Stopp' };
+  if (/ (stopp|stop|anhalten) /.test(t)) return { art: 'stopp', name: 'Stopp' };
+  if (/ (loslassen|los lassen|fallen lassen|fallenlassen|weglegen) | lass .*\blos | leg .*\b(weg|hin) /.test(t)) return { art: 'los', id: '', name: 'Loslassen' };
+  for (const [id, g] of Object.entries(GRIFFE)) if (g.worte.some(w => t.includes(' ' + w + ' '))) return { art: 'griff', id, ...g };      // "nimm den Ball", auch "halt den Ball fest"
+  if (/ (zugreifen|zupacken|(greif|greife|fass|pack) zu) /.test(t)) return { art: 'zu', id: '', name: 'Zugreifen' };
+  if (/ halt /.test(t)) return { art: 'stopp', name: 'Stopp' };
   const einer = einzeln(t); if (einer) return einer;
   let best = null, n = 0;
   for (const [art, L] of [['geste', GESTEN], ['folge', FOLGEN]]) for (const [id, g] of Object.entries(L)) for (const w of g.worte)

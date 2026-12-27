@@ -3,7 +3,7 @@ import { Hand, GESTEN, FOLGEN, GRIFFE, FINGER_NAME, befehl, zahl } from './kern.
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
 import { Funk, erlaubnis, sauber } from './funk.js';
-const FASSUNG = 11;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
+const FASSUNG = 12;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -33,7 +33,7 @@ const sagt = (titel, text = '') => { if (titel) $('titel').textContent = titel; 
 function markiere(id) { aktiv = id; for (const b of alleKinder(document, '[data-g]')) b.classList.toggle('an', b.dataset.g === id); }
 
 function starte(b) {
-  if (b.art === 'stopp') return stopp(); if (b.art === 'griff') return greife(b.id); if (b.art === 'zu') return greifZu(); if (b.art === 'los') return lassLos();
+  if (b.art === 'stopp') return stopp(); if (funk.an && ['loest', 'stromlos'].includes(funk.hand)) return; if (b.art === 'griff') return greife(b.id); if (b.art === 'zu') return greifZu(); if (b.art === 'los') return lassLos();
   const weiter = b.art !== 'folge' && hand.nurArm(b.ziel);               // nur der Arm bewegt sich, die Hand haelt weiter
   kameraAus(); funk.los();
   if (b.art === 'folge') hand.folge(b.liste()); else hand.neueGeste(b.ziel);
@@ -149,11 +149,12 @@ function richteMotor(nr) {
   kameraAus(); hand.stopp(); hand.griff = null; stelle(); markiere(''); const m = hand.motoren[nr - 1]; $('richten').offen = true; $('richten').hidden = false; zeilen[nr - 1].b.after($('richten'));
   $('rname').textContent = `Motor ${nr}: ${zeilen[nr - 1].b.querySelector('span').textContent}`; fahre(nr, m.einbau_grad); zeilen[nr - 1].b.scrollIntoView({ block: 'start' });
 }
-function fahre(nr, w) { funk.richte(nr, Math.max(0, Math.min(180, w))); zeigeRichten(); }
+let ruht = 0;                                                            // ab dann steht der Motor an seinem neuen Winkel: Er dreht 90° je Sekunde
+function fahre(nr, w) { const r = funk.richtet, z = Math.max(0, Math.min(180, w)); ruht = performance.now() + 700 + (r?.motor === nr ? Math.abs(z - r.winkel) / 90 * 1000 : 1000); funk.richte(nr, z); zeigeRichten(); }
 function richteAus() { if (!$('richten').offen) return; $('richten').offen = false; $('richten').hidden = true; funk.fertig(); zeigeRichten(); }
 function zeigeRichten() {
   const an = funk.an && !!funk.kal, offen = $('richten').offen; $('richtstart').disabled = !an; $('richtstart').textContent = offen ? 'Einrichten beenden' : 'Motoren einrichten';
-  $('richttext').textContent = !an ? 'Zum Einrichten der echten Motoren zuerst unten links auf „Hand verbinden“ tippen.' : !funk.info.motoren ? 'Der ESP32 findet noch keine Motor-Platine. Du kannst dir alles ansehen, es dreht sich aber nichts.' : offen ? 'Es dreht sich immer nur der gewählte Motor. Am besten ist sein Seil dabei noch ab.' : 'Hier stellst du jeden echten Motor einmal richtig ein.';
+  $('richttext').textContent = !an ? 'Zum Einrichten der echten Motoren zuerst unten links auf „Hand verbinden“ tippen.' : funk.hand === 'stromlos' ? 'Die Motoren haben keinen Strom. Schalte den Kippschalter am Sockel ein.' : !funk.info.motoren ? 'Der ESP32 findet noch keine Motor-Platine. Du kannst dir alles ansehen, es dreht sich aber nichts.' : offen ? 'Es dreht sich immer nur der gewählte Motor. Am besten ist sein Seil dabei noch ab.' : 'Hier stellst du jeden echten Motor einmal richtig ein.';
   if (offen && !funk.richtet) { $('richten').offen = false; $('richten').hidden = true; $('richtstart').textContent = 'Motoren einrichten'; return; }
   if (!offen) return;
   const { motor, winkel } = funk.richtet, k = funk.kal[motor - 1], [a, b] = BRAUCHT[motor - 1], [von, bis] = enden(k), passt = von <= a + 1 && bis >= b - 1, ganz = von === 0 && bis === 180;
@@ -267,17 +268,37 @@ const AUS = {
   fassung: 'Das Programm auf dem ESP32 passt nicht zu dieser App. Lade das neue Programm auf den ESP32.',
   weg: 'Die Verbindung ist abgerissen und kam nicht wieder. Die Hand hat angehalten.',
 };
-const funk = new Funk({ ids: hand.ids, merk, neu: () => { zeigeFunk(); zeigeRichten(); }, uebernimm: (q, an) => {
+const funk = new Funk({ ids: hand.ids, merk, neu: () => { zeigeFunk(); zeigeRichten(); zeigeKarte(); zeigeStrom(); }, halt: () => { kameraAus(); hand.stopp(); markiereDing(); }, uebernimm: (q, an) => {
     const hakt = !kamera && hand.phasen.length && funk.hand === 'verloren'; hand.uebernimm(q, an); if (!kamera) markiereDing(); stelle(); zeigeRegler();
     if (hakt) { sagt('Angehalten', 'Der Funk hat kurz gehakt. Tippe noch einmal.'); hinweis = alt + 4000; }
   },
   gesperrt: w => { const n = [...new Set(w.filter(Boolean).map(g => Hand.teilName(g).replace(/^d(en|ie) /, '').replace('kleinen', 'kleiner')))]; sagt('Gestoppt', `Der Aufpasser der echten Hand hat angehalten, sonst stößt etwas zusammen${n.length ? ` (${n.join(' und ')})` : ''}. Beim nächsten Tippen geht es weiter.`); hinweis = alt + 4000; } });
+// Klemmt ein Finger oder stimmt etwas mit dem Strom nicht, liegt eine Karte ueber dem Bild, bis es weitergeht
+const GLIED = { D: 'Daumen', Z: 'Zeigefinger', M: 'Mittelfinger', R: 'Ringfinger', K: 'kleiner Finger', w: 'Handfläche', h: 'Handgelenk', d: 'Unterarm' }, und = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l.at(-1), ampere = x => x.toFixed(2).replace('.', ',') + '\u00a0A';
+let war = '';
+function zeigeKarte() {
+  const z = funk.an ? funk.hand : '', k = funk.klemmer, wer = [...new Set(k.map(m => GLIED[hand.motoren[m - 1].id[0]]))], da = ['loest', 'klemmt', 'ueberlast', 'stromlos'].includes(z);
+  $('karte').hidden = !da; $('kweiter').hidden = z !== 'klemmt' && z !== 'ueberlast'; $('kzeigen').hidden = z !== 'klemmt' || !k.length;
+  if (da) {
+    $('ktitel').textContent = z === 'loest' ? 'Ein Finger klemmt' : z === 'ueberlast' ? 'Zu viel Strom' : z === 'stromlos' ? 'Kein Strom für die Motoren' : !wer.length ? 'Etwas klemmt' : und(wer).replace(/^k/, 'K') + (wer.length > 1 ? ' klemmen' : ' klemmt');
+    $('ktext').textContent = z === 'loest' ? 'Die Hand lässt ihn gerade los.' : z === 'ueberlast' ? 'Alle Motoren sind aus. Vielleicht klemmt etwas, oder ein Kabel sitzt falsch.' : z === 'stromlos' ? 'Schalte den Kippschalter am Sockel ein.' : (k.length > 1 ? `Die Motoren ${und(k)} kamen nicht weiter und haben losgelassen.` : k.length ? `Motor ${k[0]} kam nicht weiter und hat losgelassen.` : 'Die Hand hat losgelassen.') + ' Schau nach, was im Weg ist.';
+    if (z !== war) sagt('Angehalten');
+  } else if (z === 'gestoppt' && war === 'stromlos') sagt('Bereit', 'Der Strom ist da. Tippe auf eine Geste, dann geht es weiter.');
+  war = z;
+}
+$('kweiter').onclick = () => { funk.los(); sagt('Weiter', 'Die Hand folgt wieder.'); hinweis = alt; };
+$('kzeigen').onclick = () => { const m = funk.klemmer[0]; if (!m) return; zeige('motoren'); if (gewaehlt !== m) waehle(m); zeilen[m - 1].b.scrollIntoView({ block: 'start' }); };
+function zeigeStrom() {
+  const s = funk.an ? funk.strom : null, t = !funk.an || !funk.info.motoren ? '' : s === null ? 'Kein Strom-Messer gefunden. Ohne ihn merkt die Hand nicht, wenn ein Finger klemmt.' : `Alle Motoren zusammen brauchen gerade ${ampere(s)}.`; if ($('funkstrom').textContent !== t) $('funkstrom').textContent = t;
+  if (!funk.richtet) return; const e = Math.max(0, (s ?? 0) - funk.ruhestrom), viel = e > 0.2 && performance.now() > ruht, r = s === null || funk.hand !== 'richtet' ? '' : viel ? `Er zieht ${ampere(e)}: Er drückt gegen etwas. Geh ein kleines Stück zurück.` : `Dieser Motor zieht gerade ${ampere(e)}.`;
+  $('rstrom').hidden = !r; if ($('rstrom').textContent !== r) $('rstrom').textContent = r; $('rstrom').dataset.viel = viel;
+}
 let warAn = false, wach = null;
 function zeigeFunk() {
   const { zustand: z, info, wlan } = funk, an = funk.an, kann = !self.claude;
   $('funk').dataset.z = z; $('funkkurz').textContent = { aus: 'Hand verbinden', sucht: 'Suche …', an: 'Verbunden', weg: 'Neuer Versuch …' }[z];
   $('funkan').textContent = an ? 'Trennen' : z === 'aus' ? 'Verbinden' : 'Abbrechen'; $('funkan').hidden = $('selbst').hidden = !kann; $('funkhilfe').hidden = z !== 'aus' || !kann;
-  $('funktext').textContent = !kann ? 'In Claude geht das nicht. Öffne die App im Browser: maxziderkopf.github.io/virtuelle-hand' : z === 'aus' ? AUS[funk.grund] : z === 'sucht' ? 'Ich suche die Hand. Wenn dein Handy fragt, erlaube den Zugriff auf Geräte im lokalen Netzwerk.' : z === 'weg' ? 'Die Verbindung ist weg, die Hand hält an. Ich versuche es weiter.' : (info.motoren ? 'Verbunden.' : 'Verbunden. Der ESP32 rechnet mit, Motoren sind noch keine angeschlossen.') + (info.motoren === 12 ? ' Es antwortet nur eine der zwei Motor-Platinen.' : '') + ({ gestoppt: ' Die Hand ist gestoppt.', gesperrt: ' Der Aufpasser hat die Hand angehalten.' }[funk.hand] || '');
+  $('funktext').textContent = !kann ? 'In Claude geht das nicht. Öffne die App im Browser: maxziderkopf.github.io/virtuelle-hand' : z === 'aus' ? AUS[funk.grund] : z === 'sucht' ? 'Ich suche die Hand. Wenn dein Handy fragt, erlaube den Zugriff auf Geräte im lokalen Netzwerk.' : z === 'weg' ? 'Die Verbindung ist weg, die Hand hält an. Ich versuche es weiter.' : (info.motoren ? 'Verbunden.' : 'Verbunden. Der ESP32 rechnet mit, Motoren sind noch keine angeschlossen.') + (info.motoren === 12 ? ' Es antwortet nur eine der zwei Motor-Platinen.' : '') + ({ gestoppt: ' Die Hand ist gestoppt.', gesperrt: ' Der Aufpasser hat die Hand angehalten.', klemmt: ' Etwas hat geklemmt.', ueberlast: ' Es ist zu viel Strom geflossen.', stromlos: ' Die Motoren haben keinen Strom.' }[funk.hand] || '');
   $('heim').hidden = !an; $('vergessen').hidden = !info.heim;
   $('heimtext').textContent = { sucht: 'Die Hand sucht WLANs, das dauert ein paar Sekunden …', leer: 'Kein WLAN gefunden. Versuch es noch einmal.', versucht: 'Die Hand meldet sich an. Die Verbindung kann dabei kurz abreißen.', fehler: 'Das hat nicht geklappt. Stimmt das Passwort? Der ESP32 kann nur WLAN mit 2,4 GHz.', vergessen: 'Vergessen. Die Hand macht wieder ihr eigenes WLAN auf.' }[wlan] || (info.heim ? `Die Hand ist in „${info.heim}“ (Adresse ${info.ip}). Geh mit dem Handy in dasselbe WLAN, dann hast du auch wieder Internet.` : 'Ist die Hand in deinem normalen WLAN, musst du am Handy nichts mehr umstellen und hast weiter Internet.');
   if ($('heimform').netze !== funk.netze) { $('heimform').netze = funk.netze; $('ssid').replaceChildren(...[...new Set(funk.netze)].map(n => { const o = neu('option', '', n); o.value = n; return o; })); }
@@ -322,10 +343,11 @@ function stelle() { bild.stelle(hand.lagen(hand.sicht()), hand.motorWinkel(), ha
 function schritt(t) {
   const dt = Math.min(0.1, (t - alt) / 1000 || 0); alt = t;
   let rest = dt, vor = false; while (rest > 1e-4) { const s = Math.min(rest, 1 / 60); vor = hand.schritt(s) || vor; rest -= s; }
-  funk.takt(t, hand.q); zeigeGriff();
+  funk.takt(t, hand.q, ['zu', 'haelt', 'steht'].includes(hand.griff?.art)); zeigeGriff();
   if (vor) { stelle(); lahm = dt > 0.05 ? lahm + 1 : Math.max(0, lahm - 1); if (lahm > 25) { lahm = -1e9; bild.sparsam(); } }        // langsames Handy: weniger Pixel und Schatten
   const sperre = new Set(hand.ids.some(k => Math.abs(hand.ziel[k] - hand.q[k]) > 3) ? Object.values(hand.gesperrt) : []); bild.melde(sperre);
   if (sperre.size && !hand.phasen.length && !kamera) { const g = [...sperre][0]; sagt('', 'Berührt ' + Hand.teilName(g) + ', darum geht es hier nicht weiter.'); hinweis = t; } else if (hinweis && t - hinweis > 1800) { $('sagt').textContent = ''; hinweis = 0; }
+  if (takt % 20 === 0) zeigeStrom();
   if (++takt % 6 === 0) { if (tab === 'motoren' && vor) motorWerte(); if (tab === 'regler') for (const id in schieber) { const s = schieber[id]; if (document.activeElement !== s.e || hand.phasen.length) s.e.value = hand.ziel[id]; werte(id); } }
   bild.zeichne(dt);
 }

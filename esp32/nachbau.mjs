@@ -5,7 +5,7 @@ export const ERLAUBT = o => o === 'https://maxziderkopf.github.io' || /^http:\/\
 export class Nachbau {
   constructor(logik) {
     this.kern = spawn(logik, ['bruecke'], { stdio: ['pipe', 'pipe', 'inherit'] }); this.post = []; readline.createInterface({ input: this.kern.stdout }).on('line', z => { const o = JSON.parse(z); if (o.kal) { this.kal = o.kal; this.sende(o); } else if (o.us) this.us = o.us; else { this.stand = o; this.stand.e = -55; this.post.shift()?.(); } });
-    this.t0 = Date.now(); this.info = { geraet: 'roboterhand', fassung: 3, anzahl: 21, motoren: 0, heim: '', ip: '' }; this.stumm = false; this.zu = false; this.log = []; this.spur = []; this.wechsel = []; this.netze = ['Mein "Netz" ü', 'Nachbar', 'Nachbar']; this.wlanGut = true; this.anfragen = 0; this.abgelehnt = 0;
+    this.t0 = Date.now(); this.info = { geraet: 'roboterhand', fassung: 4, anzahl: 21, motoren: 0, heim: '', ip: '' }; this.stumm = false; this.zu = false; this.log = []; this.spur = []; this.wechsel = []; this.netze = ['Mein "Netz" ü', 'Nachbar', 'Nachbar']; this.wlanGut = true; this.anfragen = 0; this.abgelehnt = 0;
     this.server = http.createServer((q, a) => {
       if (this.stumm) return; this.anfragen++; const o = q.headers.origin, k = { 'cache-control': 'no-store', 'content-type': this.fremd ? 'text/html' : 'application/json' }; if (ERLAUBT(o)) k['access-control-allow-origin'] = o;
       a.writeHead(200, k); a.end(this.fremd ? '<h1>Router</h1>' : JSON.stringify(this.info));
@@ -23,6 +23,12 @@ export class Nachbau {
   sage(m) { if (!this.aus) this.kern.stdin.write(`${Date.now() - this.t0} ${m}\n`); }
   /** 0 keine, 1 Platine A, 2 Platine B, 3 beide. */
   platinen(n) { this.info = { ...this.info, motoren: ((n & 1) + (n >> 1)) * 12 }; this.sage('P' + n); this.sende(this.info); }
+  /** Den Strom-Messer dazu bauen: ab dann rechnet der Nachbau 24 Motoren mit ihrem Strom nach (strom_welt.h). */
+  messer(da) { this.sage('!messer ' + +da); }
+  /** Motor 1-24 geht ab jetzt nicht weiter: 1 beim Beugen, -1 beim Strecken, 0 wieder frei. */
+  halte(motor, richtung) { this.sage(`!halte ${motor} ${richtung}`); }
+  schalter(an) { this.sage('!schalter ' + +an); }
+  last(ampere) { this.sage('!last ' + ampere); }
   async impulse() { this.sage('I'); await this.lies(); return this.us; }
   lies() { return new Promise(r => { this.post.push(r); this.sage('M'); }); }
   sende(o) { if (!this.kunde || this.stumm) return; const t = Buffer.from(JSON.stringify(o)); this.kunde.write(Buffer.concat([t.length < 126 ? Buffer.from([0x81, t.length]) : Buffer.from([0x81, 126, t.length >> 8, t.length & 255]), t])); }

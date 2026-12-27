@@ -1,7 +1,8 @@
 // Roboterhand: verbindet die App "Virtuelle Hand" ueber WLAN mit dem ESP32.
 // Findet er die Motor-Platinen, bewegt er die 24 Motoren. Ohne Platinen rechnet er nur mit und meldet, wohin er die Hand bewegen wuerde.
+// Findet er den Strom-Messer, merkt er auch, wenn ein Finger klemmt, und laesst ihn los.
 //
-// Arduino IDE: Board "ESP32 Wrover Module" (Freenove ESP32-WROVER) oder "ESP32 Dev Module", dann Hochladen.
+// Arduino IDE: Board "ESP32 Wrover Module" (Freenove ESP32-WROVER) oder "ESP32 Dev Module", Partition Scheme "Huge APP", dann Hochladen.
 // Danach macht der ESP32 ein eigenes WLAN auf. Name und Passwort stehen hier:
 #define WLAN_NAME     "Roboterhand"
 #define WLAN_PASSWORT "roboterhand"      // mindestens 8 Zeichen; gern aendern, dieses hier ist oeffentlich bekannt
@@ -21,6 +22,7 @@ static_assert(sizeof(WLAN_PASSWORT) > 8, "Das WLAN-Passwort braucht mindestens 8
 static HandLogik hand;
 static Pruefer pruefer;
 static Motoren motoren;
+static StromMesser messer;
 static std::mutex sperre;                // hand und die Wuensche unten werden von mehreren Aufgaben benutzt
 static httpd_handle_t server = nullptr;
 static volatile int kunde = -1;          // Verbindung der App, -1 = keine
@@ -48,7 +50,7 @@ static void sende(const char* s) {
 static void vorstellung(char* b, size_t gross) {
   char n[80] = "\"\""; String ip;
   if (WiFi.status() == WL_CONNECTED) { jsonText(n, sizeof n, WiFi.SSID().c_str()); ip = WiFi.localIP().toString(); }
-  snprintf(b, gross, "{\"geraet\":\"roboterhand\",\"fassung\":3,\"anzahl\":%d,\"motoren\":%d,\"heim\":%s,\"ip\":\"%s\"}", ANZAHL, ((hand.platinen & 1) + (hand.platinen >> 1)) * 12, n, ip.c_str());
+  snprintf(b, gross, "{\"geraet\":\"roboterhand\",\"fassung\":4,\"anzahl\":%d,\"motoren\":%d,\"heim\":%s,\"ip\":\"%s\"}", ANZAHL, ((hand.platinen & 1) + (hand.platinen >> 1)) * 12, n, ip.c_str());
 }
 
 // ------------------------------------------------------------------ Server
@@ -140,8 +142,8 @@ static void wlanPflege(uint32_t t) {
 static void bewegen(void*) {                                  // alle 10 ms, geht vor. Bleibt sie haengen, startet der ESP32 nach 5 s neu und die Motoren sind aus
   esp_task_wdt_add(NULL); TickType_t wann = xTaskGetTickCount(); uint32_t vorher = millis(); uint16_t us[MOTOREN];
   for (;;) {
-    vTaskDelayUntil(&wann, pdMS_TO_TICKS(10)); esp_task_wdt_reset(); const uint32_t t = millis(); bool aus = true;
-    { std::lock_guard<std::mutex> g(sperre); hand.setzePlatinen(motoren.da, t); hand.schritt((t - vorher) / 1000.0f, t); hand.impulse(us); vorher = t; }
+    vTaskDelayUntil(&wann, pdMS_TO_TICKS(10)); esp_task_wdt_reset(); const uint32_t t = millis(); bool aus = true; const Messung& m = messer.miss(t);
+    { std::lock_guard<std::mutex> g(sperre); hand.setzePlatinen(motoren.da, t); hand.takt((t - vorher) / 1000.0f, t, m, us); vorher = t; }
     for (uint16_t u : us) aus &= u == 0;
     motoren.stelle(us); if (aus) motoren.suche(t);
   }
@@ -177,10 +179,11 @@ void setup() {
   starteServer();
 }
 void loop() {
-  static uint32_t gemeldet = 0; static int platten = 0; const uint32_t t = millis(); char b[320]; int n = 0;
+  static uint32_t gemeldet = 0; static int platten = 0; static bool messend = false; const uint32_t t = millis(); char b[400]; int n = 0;
   if (kunde >= 0 && t - gemeldet >= 100) { gemeldet = t; const int e = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0; std::lock_guard<std::mutex> g(sperre); n = hand.meldung(b, sizeof b, e); }
   if (n > 0) sende(b);
   if (platten != hand.platinen) { platten = hand.platinen; Serial.printf("Motor-Platinen: %s%s\n", platten & 1 ? "A " : "", platten & 2 ? "B" : platten ? "" : "keine"); vorstellung(b, sizeof b); sende(b); }
+  if (messend != messer.m.da) { messend = !messend; Serial.println(messend ? "Strom-Messer: da, der Klemm-Schutz passt auf" : "Strom-Messer: weg, ohne Klemm-Schutz"); }
   merken(t); wlanPflege(t);
   digitalWrite(LAMPE, kunde >= 0 || t % 1000 < 120);
   delay(5);

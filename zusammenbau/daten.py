@@ -149,7 +149,7 @@ for j, s in enumerate(F.SCHRITTE):
     if s.get('zeig'): q['z'] = [dict(n=[nr[k] for k in s['zeig']], w=0, d=None, schon=1)]          # nur hervorheben, nichts einbauen
     if s.get('kabel'): q['kabel'] = [i for i, k in enumerate(kabel) if s['kabel'](k)]
     if s.get('kurz'): q['kurz'] = 1                                                       # Kabel nur bis zum Riegel zeigen
-    b = BLICKE.get(s['titel'])
+    b = dict(r=list(s['blick'])) if s.get('blick') else BLICKE.get(s['titel'])                # von Hand gesetzt oder ausgesucht
     if b: q['blick'] = b
     schritte.append(q)
 assert zug_nr == len(ERG)

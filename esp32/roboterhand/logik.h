@@ -7,9 +7,11 @@
 //   E <motor> <winkel>   Einrichten: nur dieser Motor (1-24) faehrt auf diesen Winkel (Zehntel Grad, 0-1800). Alle 0,3 s wiederholen
 //   K <motor> <mitte> <weg> <umgekehrt> <von> <bis> <mehr>   Einstellung: Mitte in us, Weg in us je 100 Grad, 0/1, kleinster und groesster Winkel, mehr Zug beim Beugen (Zehntel Grad)
 //   G                    Einstellungen abfragen          F   Einrichten fertig
+//   A <0 oder 1>         Greifen aus / an: Beim Greifen ist Druecken gewollt, der Klemm-Schutz schaut dann nicht hin. L setzt es auf aus
 //   N                    WLANs in der Naehe suchen
 //   W\t<Name>\t<Passwort>  ins Heim-WLAN gehen          V   Heim-WLAN vergessen
 // ESP32 -> App (JSON):  {"nr":..,"z":"folgt","q":[21 Zahlen in Zehntel],"e":<Empfang in dBm>,"p":<gefundene Platinen>,"an":<Motoren mit Signal>,"w":"<Teil Teil>"}
+//                       mit Strom-Messer dazu "i":<Strom in 0,01 A>,"r":<davon in Ruhe, beim Einrichten: ohne diesen Motor>,"u":<Spannung in 0,01 V>, im Zustand "klemmt" auch "k":[<Motoren, die geklemmt haben>]
 //                       {"kal":[[mitte,weg,umgekehrt,von,bis,mehr], ... 24-mal]}
 #pragma once
 #include <cstdint>
@@ -17,9 +19,10 @@
 #include <cstdlib>
 #include <cstring>
 #include "waechter.h"
+#include "klemmschutz.h"
 
-enum Zustand { WARTET, FOLGT, GESTOPPT, VERLOREN, GESPERRT, RICHTET };
-static const char* const ZUSTAND_NAME[] = {"wartet", "folgt", "gestoppt", "verloren", "gesperrt", "richtet"};
+enum Zustand { WARTET, FOLGT, GESTOPPT, VERLOREN, GESPERRT, RICHTET, LOEST, KLEMMT, UEBERLAST, STROMLOS };       // LOEST: ein Finger sitzt fest und faehrt gerade zurueck. KLEMMT: fertig, wartet auf L
+static const char* const ZUSTAND_NAME[] = {"wartet", "folgt", "gestoppt", "verloren", "gesperrt", "richtet", "loest", "klemmt", "ueberlast", "stromlos"};
 // Startwerte, werden am echten Finger angepasst:
 static const uint32_t STILLE_MS = 1000;                      // so lange darf die App schweigen, dann haelt die Hand an
 static const uint32_t LOSLASSEN_MS = 10000;                  // so lange haelt sie danach noch, dann laesst sie los
@@ -31,6 +34,8 @@ static const float VORRAT_MS = 100;                          // so weit faehrt d
 static const float MOTOR_MAX = 450;                          // Grad je Sekunde, SG90 leer schafft ungefaehr 600
 static const float ENG = -0.3f;                              // mm: die App haelt 0,25 mm Luft, der ESP32 greift erst ein, wenn die ganz weg ist
 static const float STROM_MAX = 7;                            // Ampere fuer alle Motoren, geschaetzt: 0,15 A je bewegtem Motor + bis 0,4 A nach Tempo
+static const float ZUVIEL = 8;                               // Ampere, gemessen: laenger als 0,3 s, dann gehen alle Signale aus. Das Netzteil kann 10
+static const float SPANNUNG_DA = 3.5f;                       // Volt: darunter ist der Kippschalter aus
 
 struct Kal { int16_t mitte = 1500, weg = 1000, um = 0, von = 0, bis = 1800, mehr = 0; };   // Impuls bei 90 Grad, us je 100 Grad, Richtung, Grenzen in Zehntel Grad, so viel weiter ganz gebeugt
 
@@ -62,6 +67,9 @@ template <int N> struct Reihe {
   void raus() { a = (a + 1) % N; n--; }
 };
 
+/** Was der Strom-Messer sagt. neu: der Strom ist frisch gemessen. */
+struct Messung { bool da = false, neu = false; float ampere = 0, volt = 0; };
+
 struct HandLogik {
   float ist[ANZAHL] = {}, start[ANZAHL] = {}, nachlass = 0;
   Zustand zustand = WARTET;
@@ -73,20 +81,23 @@ struct HandLogik {
   int wach = 0; uint32_t geweckt = 0;                          // so viele Motoren haben schon ein Signal
   int einer = -1; float eIst = 0, eSoll = 0;                   // Einrichten: dieser Motor
   int sperrPaar = -1;
+  Messung mess; Klemmschutz schutz; float gut[ANZAHL] = {};    // gut: Stellung, in der zuletzt nichts geklemmt hat
+  Reihe<64> her; int gespart = 0; uint32_t einzeln = 0;                         // her: der Weg seit gut. einzeln: diese Bewegungen sind schon allein zurueckgegangen (ein Bit je Bewegung)
+  bool greift = false, verweigert = false, leer = false; uint32_t klemmer = 0, leerSeit = 0, vielSeit = 0;             // klemmer: ein Bit je Motor
   Kal kal[MOTOREN]; bool kalNeu = false;
 
   void leeren() { roh.n = weg.n = 0; faehrt = false; runde++; }
-  void werde(Zustand z, uint32_t t) { leeren(); zustand = z; seit = t; einer = -1; }
+  void werde(Zustand z, uint32_t t) { leeren(); zustand = z; seit = t; einer = -1; if (z != LOEST && z != KLEMMT) schutz.loesen(schutz.letzt); }
   void schlafen() { wach = 0; einer = -1; nachlass = 0; }
-  void verbunden(uint32_t t) { werde(WARTET, t); zuletzt = t; nr = 0; }
-  void getrennt(uint32_t t) { if (zustand == RICHTET) schlafen(); werde(VERLOREN, t); }
+  void verbunden(uint32_t t) { werde(WARTET, t); zuletzt = t; nr = 0; greift = false; }
+  void getrennt(uint32_t t) { if (zustand == LOEST) return; if (zustand == RICHTET) schlafen(); werde(VERLOREN, t); }                 // einen festen Finger loest sie auch ohne App fertig
 
   /** Welche Platinen antworten. Faellt eine aus, waehrend Motoren an sind, haelt die Hand ganz an. */
   void setzePlatinen(int p, uint32_t t) {
     const bool weg = platinen & ~p; platinen = p; if (weg && (wach || zustand == RICHTET)) { schlafen(); werde(GESTOPPT, t); }
   }
   /** Gespeicherte Stellung nach dem Einschalten: So stand die Hand zuletzt. */
-  void merke(const int16_t* z) { for (int i = 0; i < ANZAHL; i++) { const float x = z[i] / 10.0f; ist[i] = x < BEWEGUNG[i].von ? BEWEGUNG[i].von : x > BEWEGUNG[i].bis ? BEWEGUNG[i].bis : x; } }
+  void merke(const int16_t* z) { for (int i = 0; i < ANZAHL; i++) { const float x = z[i] / 10.0f; ist[i] = x < BEWEGUNG[i].von ? BEWEGUNG[i].von : x > BEWEGUNG[i].bis ? BEWEGUNG[i].bis : x; } istGut(); }
 
   static bool zahlen(const char* a, long* z, int n) {          // genau n ganze Zahlen, jede nach einem Leerzeichen
     for (int i = 0; i < n; i++) { if (*a != ' ') return false; char* p; z[i] = strtol(a + 1, &p, 10); if (p == a + 1) return false; a = p; }
@@ -96,7 +107,7 @@ struct HandLogik {
   bool nimm(const char* s, uint32_t t) {
     long z[ANZAHL + 2];
     if (!strcmp(s, "S")) { zuletzt = t; schlafen(); werde(GESTOPPT, t); return true; }
-    if (!strcmp(s, "L")) { zuletzt = t; if (zustand == RICHTET) schlafen(); werde(FOLGT, t); bewegt = t; return true; }
+    if (!strcmp(s, "L")) { zuletzt = t; if (zustand == RICHTET) schlafen(); werde(FOLGT, t); bewegt = t; greift = false; return true; }
     if (!strcmp(s, "F")) { zuletzt = t; if (zustand == RICHTET) { schlafen(); werde(GESTOPPT, t); } return true; }
     if (s[0] == 'Q' && zahlen(s + 1, z, ANZAHL + 2)) {
       zuletzt = t; nr = (uint32_t)z[0]; if (zustand != FOLGT) return true;
@@ -109,6 +120,7 @@ struct HandLogik {
       zuletzt = t; if (zustand != RICHTET) { schlafen(); werde(RICHTET, t); }
       eSoll = z[1] / 10.0f; if (einer != z[0] - 1) { einer = z[0] - 1; eIst = eSoll; } return true;
     }
+    if (s[0] == 'A' && zahlen(s + 1, z, 1)) { if (z[0] < 0 || z[0] > 1) return false; zuletzt = t; greift = z[0]; if (greift && zustand == FOLGT) schutz.loesen(schutz.letzt); return true; }
     if (s[0] == 'K' && zahlen(s + 1, z, 7)) {
       if (z[0] < 1 || z[0] > MOTOREN || z[1] < 1000 || z[1] > 2000 || z[2] < 700 || z[2] > 1400 || z[3] < 0 || z[3] > 1 || z[4] < 0 || z[5] > 1800 || z[5] - z[4] < 100 || z[6] < 0 || z[6] > 200) return false;
       Kal& k = kal[z[0] - 1]; k.mitte = z[1]; k.weg = z[2]; k.um = z[3]; k.von = z[4]; k.bis = z[5]; k.mehr = z[6]; kalNeu = true; zuletzt = t; return true;
@@ -119,6 +131,7 @@ struct HandLogik {
   /** Ergebnis des Aufpassers fuer die vorderste Stellung aus roh. */
   void geprueft(uint32_t r, bool frei, int paar, uint32_t t) {
     if (r != runde || !roh.n) return;
+    if (!frei && zustand == LOEST) { leeren(); verweigert = true; return; }                   // da geht es nicht zurueck: der Klemm-Schutz sucht einen anderen Weg
     if (!frei) { werde(GESPERRT, t); sperrPaar = paar; return; }
     if (weg.voll()) return;                                    // gleich noch einmal versuchen
     weg.rein(roh.vorn(), roh.ms[roh.a]); roh.raus();
@@ -139,19 +152,19 @@ struct HandLogik {
     if (dt > 0.1f) dt = 0.1f;
     if ((zustand == FOLGT || zustand == RICHTET) && (int32_t)(t - zuletzt) > (int32_t)STILLE_MS) getrennt(t);
     if (zustand == RICHTET) { const float r = eSoll - eIst, m = 90 * dt; eIst += r > m ? m : r < -m ? -m : r; return; }
-    if (zustand != FOLGT) { if (wach && t - seit > LOSLASSEN_MS) schlafen(); return; }
+    if (zustand != FOLGT && zustand != LOEST) { if (wach && t - seit > LOSLASSEN_MS) schlafen(); return; }
 
-    float ms = dt * 1000;
+    float ms = schutz.halt ? 0 : dt * 1000;                    // der Klemm-Schutz will kurz in Ruhe nachsehen
     while (ms > 0) {
       if (!faehrt) {
         if (!weg.n) break;
         memcpy(start, ist, sizeof ist); dauer = stueck(weg.vorn(), weg.ms[weg.a]); teil = 0; faehrt = true;
         if (dauer == 0) { weg.raus(); faehrt = false; continue; }
       }
-      bewegt = t;
+      if (zustand == FOLGT) bewegt = t;
       if (platinen && wach < MOTOREN) { if (!wach || t - geweckt >= WECKEN_MS) { geweckt = t; wach++; } break; }      // erst alle Motoren nacheinander wecken, dann bewegen
       const float n = fminf(ms, dauer - teil), *b = weg.vorn(); teil += n; ms -= n;
-      if (teil >= dauer - 1e-3f) { memcpy(ist, b, sizeof ist); weg.raus(); faehrt = false; }
+      if (teil >= dauer - 1e-3f) { memcpy(ist, b, sizeof ist); weg.raus(); faehrt = false; if (zustand == FOLGT) merkeWeg(); }
       else for (int i = 0; i < ANZAHL; i++) ist[i] = start[i] + (b[i] - start[i]) * teil / dauer;
     }
     const uint32_t still = t - bewegt;
@@ -166,6 +179,44 @@ struct HandLogik {
     float q[ANZAHL], w[MOTOREN]; gestellt(q); motorWinkel(q, w);
     for (int i = 0; i < MOTOREN; i++) us[i] = zustand == RICHTET ? (i == einer ? impuls(kal[i], eIst) : 0) : i < wach ? impuls(kal[i], fester(MOTOR[i], kal[i], w[i])) : 0;
   }
+  /** Zeitschritt mit Strom-Messer. us: die Impulse, die wirklich an die Motoren gehen. Ohne Messer bleibt es bei schritt() und impulse(). */
+  void takt(float dt, uint32_t t, const Messung& m, uint16_t* us) {
+    schritt(dt, t); mess = m; if (m.da) versorgung(t);
+    uint16_t soll[MOTOREN]; impulse(soll);
+    if (!m.da) { schutz.loesen(soll); if (zustand == LOEST) werde(KLEMMT, t); memcpy(us, soll, sizeof soll); return; }
+    switch (schutz.takt(t, soll, m.neu, m.ampere, (zustand == FOLGT && !greift) || zustand == LOEST, verweigert ? -1 : faehrt || weg.n || roh.n, us)) {
+      case Klemmschutz::GUT: istGut(); break;
+      case Klemmschutz::ZURUECK: { float q[ANZAHL]; memcpy(q, ist, sizeof q); const int b = MOTOR[schutz.motor].bew; q[b] = gut[b]; einzeln |= 1u << b; werde(LOEST, t); roh.rein(q, 100); verweigert = false; break; }
+      case Klemmschutz::ALLES_ZURUECK: allesZurueck(t); break;
+      case Klemmschutz::FERTIG: istGut(); klemmtJetzt(t); break;
+      case Klemmschutz::ALLES_AUS: klemmtJetzt(t); schlafen(); break;
+      default: break;
+    }
+  }
+  void istGut() { memcpy(gut, ist, sizeof gut); einzeln = 0; her.n = 0; her.rein(ist, 50); }
+  /** Den gefahrenen Weg merken. Liegt der letzte Punkt auf der geraden Linie zum neuen, braucht es ihn nicht (so sind es hoechstens etwa 40 Punkte je Bewegung). */
+  void merkeWeg() {
+    if (her.n >= 2 && gespart < 6) {
+      const float *a = her.p[her.n - 2]; float* b = her.p[her.n - 1]; float l = 1e-9f, u = 0, x = 0;
+      for (int i = 0; i < ANZAHL; i++) { const float d = ist[i] - a[i]; l += d * d; u += d * (b[i] - a[i]); }
+      for (int i = 0; i < ANZAHL; i++) x = fmaxf(x, fabsf(a[i] + (ist[i] - a[i]) * fminf(1, fmaxf(0, u / l)) - b[i]));
+      if (x < 0.2f) { memcpy(b, ist, sizeof ist); gespart++; return; }
+    }
+    if (her.voll()) { for (int i = 1; i < her.n / 2; i++) memcpy(her.p[i], her.p[2 * i], sizeof her.p[0]); her.n /= 2; }                   // ganz lange Wege: jeden zweiten Punkt vergessen
+    her.rein(ist, 50); gespart = 0;
+  }
+  void allesZurueck(uint32_t t) {                               // denselben Weg rueckwaerts. Was schon allein zurueck ist, bleibt dort
+    if (verweigert) einzeln &= ~(1u << MOTOR[schutz.motor].bew);
+    werde(LOEST, t); verweigert = false; float q[ANZAHL];
+    for (int k = her.n - 2; k >= 0; k--) { memcpy(q, her.p[k], sizeof q); for (int b = 0; b < ANZAHL; b++) if (einzeln >> b & 1) q[b] = gut[b]; roh.rein(q, 50); }
+  }
+  void klemmtJetzt(uint32_t t) { werde(KLEMMT, t); klemmer = 0; for (int i = 0; i < MOTOREN; i++) if (schutz.klemmt[i]) klemmer |= 1u << i; }
+  void versorgung(uint32_t t) {                                 // Kippschalter aus oder viel zu viel Strom
+    const bool l = mess.volt < SPANNUNG_DA; if (l != leer) { leer = l; leerSeit = t; }
+    if (leer && t - leerSeit >= 100 && zustand != STROMLOS) { schlafen(); werde(STROMLOS, t); }
+    if (!leer && t - leerSeit >= 500 && zustand == STROMLOS) werde(GESTOPPT, t);
+    if (mess.ampere < ZUVIEL) vielSeit = t; else if (t - vielSeit > 300) { schlafen(); werde(UEBERLAST, t); }
+  }
   bool steht(uint32_t t) const { return !faehrt && !weg.n && !roh.n && t - bewegt > 3000; }
 
   int meldung(char* b, size_t gross, int empfang) const {
@@ -173,6 +224,12 @@ struct HandLogik {
     for (int i = 0; i < ANZAHL && n < (int)gross; i++) n += snprintf(b + n, gross - n, i ? ",%ld" : "%ld", (long)(ist[i] * 10 + (ist[i] < 0 ? -0.5f : 0.5f)));
     if (n < (int)gross) n += snprintf(b + n, gross - n, "],\"e\":%d,\"p\":%d,\"an\":%d", empfang, platinen, zustand == RICHTET ? 1 : wach);
     if (n < (int)gross && zustand == GESPERRT && sperrPaar >= 0) n += snprintf(b + n, gross - n, ",\"w\":\"%s %s\"", FELD[PAAR[sperrPaar].a].id, FELD[PAAR[sperrPaar].b].id);
+    if (n < (int)gross && mess.da) n += snprintf(b + n, gross - n, ",\"i\":%d,\"r\":%d,\"u\":%d", (int)(mess.ampere * 100 + 0.5f), (int)((zustand == RICHTET ? schutz.leer : schutz.basis) * 100 + 0.5f), (int)(mess.volt * 100 + 0.5f));
+    if (n < (int)gross && zustand == KLEMMT) {
+      n += snprintf(b + n, gross - n, ",\"k\":["); bool erster = true;
+      for (int i = 0; i < MOTOREN && n < (int)gross; i++) if (klemmer >> i & 1) { n += snprintf(b + n, gross - n, erster ? "%d" : ",%d", i + 1); erster = false; }
+      if (n < (int)gross) n += snprintf(b + n, gross - n, "]");
+    }
     if (n < (int)gross) n += snprintf(b + n, gross - n, "}");
     return n < (int)gross ? n : -1;
   }
@@ -210,7 +267,7 @@ struct Pruefer {
   template <class S> bool schritt(HandLogik& h, S& schloss, uint32_t t) {
     float ziel[ANZAHL]; uint32_t r; int paar = -1;
     schloss.lock();
-    const bool da = h.zustand == FOLGT && h.roh.n && !h.weg.voll();
+    const bool da = (h.zustand == FOLGT || h.zustand == LOEST) && h.roh.n && !h.weg.voll();
     if (da) { memcpy(ziel, h.roh.vorn(), sizeof ziel); if (!gueltig || runde != h.runde) { runde = h.runde; memcpy(von, h.ist, sizeof von); gueltig = true; } }
     r = h.runde; schloss.unlock(); if (!da) return false;
     const bool gut = frei(von, ziel, &paar);

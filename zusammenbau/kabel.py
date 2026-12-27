@@ -57,6 +57,12 @@ ESP = (-72.0, -65.0); ESP_STIFT = {'5V': -54.0, 'GND': -56.54, '3V3': -62.0, 'GN
 def esp(n): return np.array([ESP_STIFT[n], -46.0, Z_OBEN + 2.5])
 
 
+# Strom-Messer INA260: Klemme zeigt nach +x, die 4 Stifte stehen links (Masse wie konzept_c/sockel_c.py)
+INA = (-66.0, 46.0); INA_B = 22.86; MESSER = {'VCC': 0, 'GND': 1, 'SCL': 2, 'SDA': 3}
+def messer(n, z): return np.array([INA[0] + 2.54 - INA_B / 2, INA[1] + INA_B / 2 - 2.54 - 2.54 * MESSER[n], z])
+def messer_klemme(plus): return np.array([INA[0] + 19.05 - INA_B / 2, INA[1] + INA_B / 2 - (8.89 if plus else 13.97), Z_OBEN + 4.5])
+
+
 def modelle():
     """Name im Teile-Satz -> [(Teil-Name, Farbe, Koerper)] in Welt-Lage. Nur zum Ansehen."""
     out = {}
@@ -75,6 +81,10 @@ def modelle():
     nadel = [box(px - .32, px + .32, py - .32, py + .32, z + 2, z + 8.5) for py in (-46.0, -84.0) for px in np.arange(-94.0, -49.0, 2.54)]
     out['ESP32'] = [('Erweiterung', (30, 36, 44), box(x - 31, x + 31, y - 27, y + 27, z - 1.6, z)), ('Leisten', (52, 58, 66), V(raster + [box(-98, -46, py - 1.27, py + 1.27, z, ob - 1.6) for py in (y - 11.4, y + 11.4)])),
                     ('ESP32-Platine', (18, 22, 28), box(-101, -45, y - 14, y + 14, ob - 1.6, ob)), ('Metall', (186, 194, 200), V([box(-65, -48, y - 9, y + 9, ob, ob + 3.2), box(-104, -96, y - 4, y + 4, ob, ob + 3.0)])), ('Stifte', (222, 186, 96), V(nadel))]
+    x, y = INA; h = INA_B / 2; z = Z_OBEN; kx, ky, _ = messer_klemme(True); pins = [messer(n, z) for n in MESSER]
+    out['Strom-Messer'] = [('Platine', (24, 78, 122), box(x - h, x + h, y - h, y + h, z - 1.6, z)), ('Chip', (34, 38, 44), box(x - 2.6, x + 2.6, y - 2.4, y + 2.4, z, z + 1.1) + V([box(q[0] - 1.27, q[0] + 1.27, q[1] - 1.27, q[1] + 1.27, z, z + 2.5) for q in pins])),
+                           ('Stifte', (222, 186, 96), V([box(q[0] - .32, q[0] + .32, q[1] - .32, q[1] + .32, z + 2, z + 8.5) for q in pins])),
+                           ('Klemme', (64, 150, 92), box(x + 2.93, x + h, y - 5.08, y + 5.08, z, z + 10.0) - V([box(x + h - 4.0, x + h + 1, q[1] - 1.7, q[1] + 1.7, z + 2.6, z + 6.4) + Manifold.cylinder(3, 1.6, 1.6, 20).translate((q[0], q[1], z + 9.0)) for q in (messer_klemme(True), messer_klemme(False))]))]
     grau, hebel = [], []
     for o, b_, a in KLEMMEN:
         g = box(WX - WL / 2, WX + WL / 2, o - b_ + .3, o - .3, ZB, ZB + 6.6) + box(WX - 1.0, WX + WL / 2, o - b_ + .3, o - .3, ZB, ZB + WH)
@@ -139,7 +149,7 @@ def motor_wege(I, MODS):
             P += [np.array([ne[0], ne[1], 89.0]), np.array([ne[0], ne[1], 27.0]), np.array([rx * .8, v * 11.0, rz]), np.array([rx, v * 17.5, rz]), np.array([rx, v * 30.0, rz])]
             W[i + 1] = P + stecker_weg(i)
     for nr, sx in ((23, 1), (24, -1)):
-        W[nr] = [np.array(p, float) for p in ((sx * 82.0, 0, 60), (sx * 89.0, 0, 60), (sx * 97.5, 12, 58), (sx * 97.5, 40, 57), (sx * 90, 45, 34), (sx * 66, 43.0, 25.0))] + stecker_weg(nr - 1)
+        W[nr] = [np.array(p, float) for p in ((sx * 82.0, 0, 60), (sx * 89.0, 0, 60), (sx * 97.5, 12, 58), (sx * 97.5, 40, 57), *(((90, 45, 34), (66, 43.0, 25.0)) if sx > 0 else ((-90, 41, 40), (-66, 38.6, 30), (-30, 38.4, 19.5), (-22, 38.4, 17.2), (-7, 38.2, 17.0), (2, 38.0, 15.3), (27, 38.0, 14.6))))] + stecker_weg(nr - 1)      # 24 laeuft ueber den Strom-Messer hinweg
     return {nr: glatt(P, 5.0) for nr, P in W.items()}, dict(nabe=nab, riegel=rie, ell=ell, seiten=seiten)
 
 
@@ -161,7 +171,8 @@ def feste():
     sch = lambda s: a3(SCH[0] + s * 4.0, SCH[1], SCH[2])                                                                                              # noqa: E731
     k('s1', 'strom', 'Strom-Buchse, Plus', 'Klemme 1', 'Plus vom Netzteil', ROT, bu(1)[::-1] + [a3(70, 50, 8)] + raus(0, 0, 69)[::-1])
     k('s2', 'strom', 'Klemme 1', 'Kippschalter', 'Plus zum Schalter', ROT, raus(0, 1, 65) + [a3(60, 40, 18), a3(56, 62, 41), a3(30, 62, 43), sch(1) + a3(0, -7, 2), sch(1)], 1)
-    k('s3', 'strom', 'Kippschalter', 'Klemme 2', 'Plus für die Motoren, geschaltet', ROT, [sch(-1), sch(-1) + a3(0, -8, 2), a3(28, 57, 44), a3(53, 56, 42), a3(57, 43, 15), a3(58, 30, 12), a3(62, 9.2, 10)] + raus(1, 0, 66)[::-1], 1)
+    k('s3', 'strom', 'Kippschalter', 'Strom-Messer, Vin+', 'Plus vom Schalter zum Messer', ROT, [sch(-1), sch(-1) + a3(0, -8, 2), a3(6, 60, 42), a3(-20, 58, 40), a3(-34, 52, 27), a3(-42, 48.54, 14.4), messer_klemme(True)], 1)
+    k('s11', 'strom', 'Strom-Messer, Vin−', 'Klemme 2', 'Plus für die Motoren, gemessen', ROT, [messer_klemme(False), a3(-46, 43.46, 14.4), a3(-34, 41, 10), a3(-24, 30.3, 5.0), a3(43, 30.3, 5.0), a3(51, 28.6, 9.5), a3(60, 22, 10.2), a3(64, 12, 12.6), a3(66.5, 9.2, 12.8), a3(72, 9.2, 7.6), klemme(1, 0)])
     k('s4', 'strom', 'Klemme 2', 'Platine A, V+', 'Motor-Strom für 01 bis 12', ROT, raus(1, 1, 69) + [a3(70.5, -40, 9), a3(70, -74, 14), a3(40, -76, 16)] + [schraube_pca(0, True) + a3(0, -6, 1), schraube_pca(0, True) + a3(0, 2, 0)])
     k('s5', 'strom', 'Klemme 2', 'Platine B, V+', 'Motor-Strom für 13 bis 24', ROT, raus(1, 2, 63) + [a3(56, 24, 14), a3(54, 60, 21), a3(47, 77, 21), a3(30, 78, 16)] + [schraube_pca(1, True) + a3(0, 7, 0), schraube_pca(1, True) + a3(0, -2, 0)])
     k('s6', 'strom', 'Strom-Buchse, Minus', 'Klemme 3', 'Masse vom Netzteil', SCHWARZ, bu(-1)[::-1] + [a3(66, 51, 11), a3(66, 30, 12)] + raus(2, 0, 66)[::-1])
@@ -176,6 +187,9 @@ def feste():
     for nr, n in enumerate(('VCC', 'GND', 'SDA', 'SCL', 'OE')):
         q, d = leiste(0, -1, n); q2, d2 = leiste(1, 1, n); was = {'VCC': 'Strom für den Chip, 3,3 V', 'GND': 'Masse', 'SDA': 'Daten', 'SCL': 'Takt', 'OE': 'Stopp-Leitung'}[n]; j = LEISTE.index(n)
         k('d%d' % (nr + 6), 'daten', 'Platine A, ' + n, 'Platine B, ' + n, was, DATEN_FARBE[n], [q + d * 15, a3(66.5 - 1.5 * j, q[1] + 4, 7), a3(66.5 - 1.5 * j, -32, 5.2), a3(61.0 - 1.6 * j, -22, 5.2), a3(61.0 - 1.6 * j, 38, 5.2), a3(66 - 1.0 * j, q2[1] - 6, 8), q2 + d2 * 15])
+    for nr, n in enumerate(('VCC', 'GND', 'SDA', 'SCL')):                                # Strom-Messer an die freie linke Leiste von Platine B
+        p, d = leiste(1, -1, n); s = messer(n, Z_OBEN + 16.5); was = {'VCC': 'Strom für den Chip, 3,3 V', 'GND': 'Masse', 'SDA': 'Daten', 'SCL': 'Takt'}[n]
+        k('d%d' % (nr + 11), 'daten', 'Platine B, ' + n, 'Strom-Messer, ' + n, was, DATEN_FARBE[n], [p + d * 15, p + d * 21 + a3(0, 0, 2), a3(-44, p[1] - 1, 26 + nr), a3(-54, (p[1] + s[1]) / 2, 34 + 2.2 * nr), s + a3(0, 0, 9 + nr * 1.8), s])
     for nr, (ex, ey) in enumerate(((24.0, -86.0), (3.0, 82.0))):
         v = -1 if nr == 0 else 1; ez = 17.27
         for plus in (True, False):
@@ -194,7 +208,7 @@ def alle(I=None, MODS=None):
     I = I or laden(); MODS = MODS or seile()[1]; mw, plan = motor_wege(I, MODS); L = feste()
     for k in L:
         l = lang(k['P'])
-        if k['lose']: a, b = (k['P'][0], k['P'][-1]) if k['id'] == 's2' else (k['P'][-1], k['P'][0]); l = max(l, buch(a, b) * 1.12)
+        if k['lose']: a, b = (k['P'][0], k['P'][-1]) if k['id'] == 's2' else (k['P'][-1], k['P'][0]); l = max(l, buch(a, b) * 1.12)             # a = Ende auf der Bodenplatte, b = Ende am Schalter
         k['weg'] = lang(k['P']); k['l'] = int(math.ceil((l + 25) / 10) * 10) if k['art'] != 'elko' else None
     for nr, P in sorted(mw.items()):
         m = hd()[nr - 1]; k = nr - 1; L.append(dict(id='m%02d' % nr, art='motor', nr=nr, platine=m['platine'], platz=m['stecker'], P=P, weg=lang(P), farbe=(255, 150, 70) if k < 12 else (150, 130, 255)))
@@ -214,14 +228,14 @@ def ende_stecker(k):
 
 
 # ------------------------------------------------------------------ Daten fuer die App
-KURZ = {'Strom-Buchse, Plus': 'Buchse +', 'Strom-Buchse, Minus': 'Buchse −', 'Kippschalter': 'Schalter'}
+KURZ = {'Strom-Buchse, Plus': 'Buchse +', 'Strom-Buchse, Minus': 'Buchse −', 'Kippschalter': 'Schalter', **{'Strom-Messer, ' + n: 'Messer: ' + n for n in ('Vin+', 'Vin−', 'VCC', 'GND', 'SDA', 'SCL')}}
 def kurz(t): return KURZ.get(t) or (t.replace('Platine ', '').replace(', ', ': ') if t.startswith('Platine') else t[7:] if ', Pin' in t else t.replace(', ', ': ') if t.startswith('ESP32') else t.split(',')[0])
 HINWEIS = {'s2': ['Es geht hoch zum Schalter in der Haube und ist lang genug, um den Boden aufzuklappen. Solange die Haube fehlt, liegt der Schalter lose daneben.'], 's4': ['Klemme es zusammen mit dem langen Bein vom Elko in dieselbe Schraube.'], 's7': ['Klemme es zusammen mit dem Bein am hellen Streifen vom Elko in dieselbe Schraube.'],
            's9': ['Nimm eine Steckbrücke mit 30 cm. Schneide ein Ende ab und stecke den blanken Draht in die Klemme.', 'Zum Aufspielen vom Programm: erst dieses Kabel abziehen, dann das USB-Kabel anstecken.'],
            's10': ['Nimm eine Steckbrücke mit 30 cm. Schneide ein Ende ab und stecke den blanken Draht in die Klemme.'],
            'd5': ['OE ist der Not-Aus für alle Motoren. Hier kommt später noch ein Widerstand nach 3,3 V dazu, damit beim Einschalten nichts zuckt.']}
-HINWEIS.update(s3=HINWEIS['s2'], s5=HINWEIS['s4'], s8=HINWEIS['s7'])
-VOLL = ['Bodenplatte', 'Bügel Buchse', 'Bügel Wago', 'PCA9685 1', 'PCA9685 2', 'ESP32', 'Buchse', 'Wago', 'Elko 1', 'Elko 2', 'Schalter'] + ['Halte-Lasche #%d' % i for i in range(1, 7)]
+HINWEIS.update(s3=HINWEIS['s2'], s5=HINWEIS['s4'], s8=HINWEIS['s7'], s11=['Der Strom-Messer sitzt zwischen Schalter und Klemme 2. So geht der Strom aller 24 Motoren durch ihn hindurch.'])
+VOLL = ['Bodenplatte', 'Bügel Buchse', 'Bügel Wago', 'PCA9685 1', 'PCA9685 2', 'Strom-Messer', 'ESP32', 'Buchse', 'Wago', 'Elko 1', 'Elko 2', 'Schalter'] + ['Halte-Lasche #%d' % i for i in range(1, 9)]
 GLAS = ['Haube'] + [n + ' #%d' % i for n in ('Zahnrad-Schutz', 'Kabel-Riegel', 'SG90 Sockel') for i in (1, 2)]
 GLAS_ARM = ['Drehplatte', 'Hauptrad', 'Viereck-Achse', 'Achsen-Deckel'] + [n + ' #%d' % i for n in ('Servo-Halter', 'SG90') for i in range(1, 23)]
 
@@ -298,15 +312,16 @@ def pruefen():
         nonlocal gut
         gut &= bool(ok); print('%-86s %-34s %s' % (t, w, 'ok' if ok else 'FEHLER'), flush=True)
     with ProcessPoolExecutor(5) as p: st = [r for r in p.map(_stoss, [(i,) for i in range(len(L))], chunksize=3) if r[1]]
-    # Schaltung: Netze zusammenfassen. Der Schalter trennt, die Elkos zaehlen nicht als Verbindung
+    # Schaltung: Netze zusammenfassen. Schalter und Strom-Messer trennen (Vin+ und Vin−), die Elkos zaehlen nicht als Verbindung
     netz = {}; wurzel = lambda a: a if netz.setdefault(a, a) == a else wurzel(netz[a])                                                                  # noqa: E731
     for k in L:
         if k['art'] in ('strom', 'daten'): netz[wurzel(k['von'] + (' (aus)' if k['von'] == 'Kippschalter' else ''))] = wurzel(k['nach'])
     for p in 'AB': netz[wurzel('Platine %s, GND' % p)] = wurzel('Klemme 3')
-    netz[wurzel('ESP32, GND')] = wurzel('Klemme 3'); n = {w: {a for a in netz if wurzel(a) == wurzel(w)} for w in ('Klemme 1', 'Klemme 2', 'Klemme 3', 'ESP32, 3V3', 'ESP32, Pin 33', 'ESP32, Pin 32', 'ESP32, Pin 13')}
-    soll = {'Klemme 1': {'Klemme 1', 'Strom-Buchse, Plus', 'Kippschalter', 'ESP32, 5V'}, 'Klemme 2': {'Klemme 2', 'Kippschalter (aus)', 'Platine A, V+', 'Platine B, V+'}, 'Klemme 3': {'Klemme 3', 'Strom-Buchse, Minus', 'ESP32, GND', 'Platine A, GND', 'Platine B, GND'},
-            **{'ESP32, ' + e: {'ESP32, ' + e, 'Platine A, ' + p, 'Platine B, ' + p} for e, p in (('3V3', 'VCC'), ('Pin 33', 'SDA'), ('Pin 32', 'SCL'), ('Pin 13', 'OE'))}}
-    falsch = {w: n[w] ^ soll[w] for w in soll if n[w] != soll[w]}; zeile('Schaltung: 7 getrennte Netze, kein Kurzschluss, nichts fehlt', str(falsch or 'stimmt'), not falsch)
+    netz[wurzel('ESP32, GND')] = wurzel('Klemme 3'); n = {w: {a for a in netz if wurzel(a) == wurzel(w)} for w in ('Klemme 1', 'Strom-Messer, Vin+', 'Klemme 2', 'Klemme 3', 'ESP32, 3V3', 'ESP32, Pin 33', 'ESP32, Pin 32', 'ESP32, Pin 13')}
+    soll = {'Klemme 1': {'Klemme 1', 'Strom-Buchse, Plus', 'Kippschalter', 'ESP32, 5V'}, 'Strom-Messer, Vin+': {'Strom-Messer, Vin+', 'Kippschalter (aus)'}, 'Klemme 2': {'Klemme 2', 'Strom-Messer, Vin−', 'Platine A, V+', 'Platine B, V+'},
+            'Klemme 3': {'Klemme 3', 'Strom-Buchse, Minus', 'ESP32, GND', 'Platine A, GND', 'Platine B, GND', 'Strom-Messer, GND'},
+            **{'ESP32, ' + e: {'ESP32, ' + e, 'Platine A, ' + p, 'Platine B, ' + p} | ({'Strom-Messer, ' + p} if p != 'OE' else set()) for e, p in (('3V3', 'VCC'), ('Pin 33', 'SDA'), ('Pin 32', 'SCL'), ('Pin 13', 'OE'))}}
+    falsch = {w: n[w] ^ soll[w] for w in soll if n[w] != soll[w]}; zeile('Schaltung: 8 getrennte Netze, kein Kurzschluss, nichts fehlt', str(falsch or 'stimmt'), not falsch)
     zahl = {i + 1: sum(k[e] == 'Klemme %d' % (i + 1) for k in L if k['art'] == 'strom' for e in ('von', 'nach')) for i in range(3)}; zeile('Draehte je Klemme (Plaetze %s)' % [a for _, _, a in KLEMMEN], str(zahl), all(zahl[i + 1] <= a for i, (_, _, a) in enumerate(KLEMMEN)))
     pl = [(k['platine'], k['platz']) for k in L if k['art'] == 'motor']; zeile('24 Motoren, jeder Platz nur einmal', str(len(set(pl))), len(pl) == len(set(pl)) == 24)
     zeile('%d Kabel stossen nirgends an' % len(L), '%d mit Beruehrung' % len(st), not st)

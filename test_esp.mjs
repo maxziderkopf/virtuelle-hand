@@ -1,4 +1,5 @@
 // Vergleicht die Rechnung des ESP32 (esp32/roboterhand, uebersetzt als test_logik) mit der App.   LOGIK=<test_logik.exe> node test_esp.mjs vergleich | fahrt <teil 0..3> | greifen <teil 0..3> | ketten <0..> | kamera <rechts|links>
+// Bewegungen fuer den Test vom Klemm-Schutz schreiben (esp32/test_klemmen.cpp):   node test_esp.mjs strom <gesten|rechts|links> <fahrt.txt>      "N" = naechste Bewegung, "R" = Ruhe beginnt
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process';
 import { Hand, GESTEN, FOLGEN, GRIFFE, zahl, befehl } from './web/kern.js'; import { uebersetze, Glatt, Ruhig } from './web/kamera.js'; import { eckpunkte } from './web/funk.js';
 const d = JSON.parse(fs.readFileSync('web/hand_daten.json', 'utf8')), b = fs.readFileSync('web/hand_netze.bin'), puffer = b.buffer.slice(b.byteOffset, b.byteOffset + b.length), [, , was, teil] = process.argv;
@@ -23,10 +24,19 @@ if (was === 'vergleich') {
   if (was === 'ketten') {                                                        // zufaellige Befehle, viele mitten in der Bewegung abgebrochen
     let r = 77 + teil * 991; const zf = k => { r = (r * 16807) % 2147483647; return r % k; }, S = ['Zeigefinger beugen', 'Zeigefinger strecken', 'kleiner Finger strecken', 'Mittelfinger strecken', 'Daumen beugen', 'Daumen strecken', 'Ringfinger beugen'];
     for (let n = 0; n < 90; n++) { h.tempo = [0.4, 0.6, 1][zf(3)]; h.neueGeste(zf(3) ? Z[N[zf(N.length)]] : befehl(S[zf(S.length)]).ziel); const kurz = zf(2) ? 5 + zf(50) : 400; for (let i = 0; i < kurz; i++) { takt(); if (kurz === 400 && i > 30 && !h.phasen.length) break; } if (kurz === 400) pruefe(); }
-  } else if (was === 'kamera') {                                                 // Film einer Menschenhand
+  } else if (was === 'kamera') film(1);
+  function film(mal) {                                                           // Film einer Menschenhand
     const P = JSON.parse(fs.readFileSync(`test_punkte_${teil}.json`)), g = new Glatt(), ru = new Ruhig(), dt = 1 / P.fps; h.tempo = 1; let naechstes = 0;
-    P.bilder.forEach((p, i) => { if (p) { const u = uebersetze(p, teil === 'rechts', d.daumen_posen, ru.art); if (ru.nimm(u.art, dt)) h.live(g.nimm({ ...u.finger, ...u.arm }, dt), u.daumen, u.art); } while (naechstes < (i + 1) * dt) { takt(); naechstes += 1 / 60; } });
+    for (let m = 0; m < mal; m++) P.bilder.forEach((p, j) => { const i = j + m * P.bilder.length; if (p) { const u = uebersetze(p, teil === 'rechts', d.daumen_posen, ru.art); if (ru.nimm(u.art, dt)) h.live(g.nimm({ ...u.finger, ...u.arm }, dt), u.daumen, u.art); } while (naechstes < (i + 1) * dt) { takt(); naechstes += 1 / 60; } });
     h.live = () => {}; pruefe();
+  }
+  if (was === 'strom' && teil !== 'gesten') film(6);
+  if (was === 'strom' && teil === 'gesten') {                                    // ein Rundweg ueber alle Wechsel zwischen den Gesten, dazwischen 5 s Ruhe
+    const bis = n => { for (let i = 0; i < n; i++) takt(); }, besucht = new Set(); let a = N[0], n = 0; bis(200); h.tempo = 0.7; h.neueGeste(Z[a]); bis(400);
+    while (besucht.size < N.length * (N.length - 1)) {
+      const c = N.find(x => x !== a && !besucht.has(a + '>' + x)) ?? N.find(x => x !== a && N.some(y => y !== x && !besucht.has(x + '>' + y))); besucht.add(a + '>' + c);
+      h.tempo = [0.7, 1, 0.8, 0.4][n++ % 4]; L.push(`${Math.round(t)} N ${a}>${c}`); h.neueGeste(Z[c]); for (let i = 0; i < 900; i++) { takt(); if (i > 20 && !h.phasen.length && !P.length) break; } L.push(`${Math.round(t)} R`); bis(300); a = c;
+    }
   }
   if (was === 'greifen') {                                                       // jede Geste -> jedes Ding greifen, Arm bewegen, loslassen oder gleich die naechste Geste
     const bis = bed => { for (let i = 0; i < 1500 && !bed(); i++) takt(); }; let n = 0; h.tempo = [0.6, 1, 0.8, 0.4][+teil];
@@ -40,5 +50,6 @@ if (was === 'vergleich') {
  
   for (const z of plan) { h.neueGeste(z); for (let i = 0; i < 900; i++) { takt(); if (i > 30 && !h.phasen.length) break; } for (let i = 0; i < 40; i++) takt(); L.push(`${Math.round(t) + 140} =`, h.ids.map(i => (Math.round(h.q[i] * 10) / 10).toFixed(1)).join(' ')); t += 150; }
   const z = []; for (let i = 0; i < L.length; i++) { if (/ =$/.test(L[i])) { z.push([+L[i].split(' ')[0], L[i] + '\n' + L[++i]]); } else z.push([+L[i].split(' ')[0], L[i]]); }
-  lauf('fahrt', z.map((x, i) => [x[0], i, x[1]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]));
+  const sortiert = z.map((x, i) => [x[0], i, x[1]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+  if (was === 'strom') { fs.writeFileSync(process.argv[4], sortiert.filter(x => !/ =\n/.test(x)).join('\n') + '\n'); console.log(sortiert.length, 'Nachrichten,', Math.round(t / 1000), 's'); } else lauf('fahrt', sortiert);
 }

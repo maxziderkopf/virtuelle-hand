@@ -45,17 +45,20 @@ def fuege(bg, quelle, **e): z(bg, DA[quelle], gruppe=True, zusammen=True, quelle
 # ------------------------------------------------------------------ 1 Elektronik
 K('Elektronik', 'Zuerst die Bodenplatte. Mit ihr kannst du jeden Motor testen, bevor er eingebaut wird.')
 schritt('Muttern in die Bodenplatte', 'Drehe die Platte um und lege die Muttern von unten in ihre Taschen.', tipp='Ein kleiner Tropfen Sekundenkleber neben die Mutter hält sie fest. Der Kleber darf nicht ins Gewinde.')
-z('boden', 'Bodenplatte'); z('boden', M('ESP32 und Platinen') + M('Buchse und Klemmen') + M('Bodenplatte an Haube'), 'mutter')
+z('boden', 'Bodenplatte'); z('boden', M('ESP32 und Platinen') + M('Strom-Messer') + M('Buchse und Klemmen') + M('Bodenplatte an Haube'), 'mutter')
 schritt('ESP32 einsetzen', 'Schiebe die Platine schräg unter die 2 Haken und klappe sie nach unten.', 'Halte sie mit 2 Laschen fest.')
 esp = ['Halte-Lasche #%d' % i for i in range(1, 7) if I['ESP32']['m'].min_gap(I['Halte-Lasche #%d' % i]['m'], 5) < 1.0]
 pca = ['Halte-Lasche #%d' % i for i in range(1, 7) if 'Halte-Lasche #%d' % i not in esp]
 z('boden', 'ESP32', schwenk=True); z('boden', esp); z('boden', S('ESP32 und Platinen', an(*esp)), 'schraube')
 schritt('Die 2 Motor-Platinen', 'Lege beide Platinen auf ihre Ecken. Jede bekommt 2 Laschen.', 'Platine A ist für die Motoren 01 bis 12, Platine B für 13 bis 24.', tipp='Bei Platine B muss vorher die Lötbrücke A0 geschlossen werden, damit sie eine eigene Adresse hat.')
 z('boden', ['PCA9685 1', 'PCA9685 2']); z('boden', pca); z('boden', S('ESP32 und Platinen', an(*pca)), 'schraube')
+schritt('Der Strom-Messer', 'Löte die Schraubklemme an, dazu 4 Stifte bei Vcc, GND, SCL und SDA. Schließe auch die kleine Lötbrücke A1.',
+        'Lege ihn auf seine Ecken, die Schraubklemme zeigt nach rechts. Halte ihn mit 2 Laschen fest.', tipp='Er misst den Strom aller Motoren. So merkt die Hand, wenn ein Finger festsitzt. Die 4 anderen Löcher bleiben leer, dort liegt eine Lasche auf.', blick=(-0.35, 0.71, 0.61))
+z('boden', 'Strom-Messer'); z('boden', ['Halte-Lasche #7', 'Halte-Lasche #8']); z('boden', S('Strom-Messer'), 'schraube')
 schritt('Strom-Buchse und Klemmen', 'Lege die Buchse in ihren Halter und schraube den Bügel darüber.', 'Lege die 3 Hebel-Klemmen nebeneinander ein, die lange nach vorn. Die Öffnungen zeigen nach innen.')
 z('boden', ['Buchse', 'Wago']); z('boden', ['Bügel Buchse', 'Bügel Wago']); z('boden', S('Buchse und Klemmen'), 'schraube')
 schritt('Elkos und Kabel', 'Binde die 2 Elkos mit Kabelbindern auf ihre Böcke. Je einer gehört an V+ und GND einer Platine.',
-        'Schließe die Strom-Kabel an. Der Kippschalter bleibt mit seinen 2 Kabeln noch lose daneben liegen.', 'Stecke die 10 Daten-Kabel: 5 vom ESP32 zu Platine A und 5 von Platine A zu Platine B.',
+        'Schließe die Strom-Kabel an. Der Kippschalter bleibt mit seinen 2 Kabeln noch lose daneben liegen.', 'Stecke die 14 Daten-Kabel: 5 vom ESP32 zu Platine A, 5 von Platine A zu Platine B und 4 von Platine B zum Strom-Messer.',
         app='kabel-strom', kabel=lambda k: k['g'] in 'sd' and k['id'] not in ('s2', 's3'), tipp='Achtung beim Elko: Der helle Streifen gehört an GND.')
 z('boden', ['Elko 1', 'Elko 2'])
 schritt('ESP32 mit dem Handy verbinden', 'Stecke den ESP32 mit dem USB-Kabel an den PC und spiele sein Programm auf. Danach blinkt seine kleine Lampe.',
@@ -109,7 +112,7 @@ z('arm', ['Drehteller Blech oben', 'Drehteller Kugelring', 'Drehteller Blech unt
 
 # ------------------------------------------------------------------ 4 Sockel
 K('Sockel', 'Danach steht der Arm von selbst, und du hast beide Hände frei.')
-schritt('Haube vorbereiten', 'Drehe die Haube um. Lege 4 Muttern in die Pfosten und 4 in die Motor-Böcke.', 'Ziehe die 2 Kabel vom Kippschalter aus den Klemmen. Schraube den Schalter von innen in die Rückwand.')
+schritt('Haube vorbereiten', 'Drehe die Haube um. Lege 4 Muttern in die Pfosten und 4 in die Motor-Böcke.', 'Löse die 2 Kabel vom Kippschalter: eins aus Klemme 1, eins aus dem Strom-Messer. Schraube den Schalter von innen in die Rückwand.')
 z('haube', 'Haube'); z('haube', M('Zahnrad-Schutz an Haube') + M('Sockel-Motoren'), 'mutter'); z('haube', 'Schalter')
 schritt('Haube an den Drehteller', 'Lege 4 Muttern auf das untere Blech, in den schmalen Spalt.', 'Schiebe die Haube über das Rohr der Drehplatte und drehe 4 Schrauben von unten fest.', tipp='Halte die Muttern mit Klebeband im Spalt. Danach muss sich der Teller frei drehen.')
 z('arm', M('Drehteller an Haube'), 'mutter'); fuege('arm', 'haube', d=[(0, 0, -1)]); z('arm', S('Drehteller an Haube'), 'schraube')
@@ -230,7 +233,7 @@ K('Kabel und Boden', 'Alle 22 Kabel laufen durch die Mitte vom Drehteller nach u
 schritt('Kabel nach unten führen', 'Stecke an jedes Motor-Kabel eine Verlängerung und sichere die Stelle mit Klebeband.', 'Führe die Kabel durch das Rohr im Drehteller nach unten.', 'Lege die 12 Kabel von Motor 01 bis 12 nach vorn und die 10 von 13 bis 22 nach hinten. Klemme sie mit den 2 Riegeln fest.',
         app='kabel-motoren', kabel=lambda k: k.get('m', 99) <= 22, kurz=True, tipp='Lass im Rohr 1 cm Luft. Der Arm dreht sich, und die Kabel drehen sich mit. Unter dem Riegel darf keine Steckstelle liegen.')
 z('arm', ['Kabel-Riegel #1', 'Kabel-Riegel #2']); z('arm', S('Kabel-Riegel'), 'schraube')
-schritt('Stecken und schließen', 'Lege den Sockel auf seine Vorderwand und die Bodenplatte wie ein aufgeklapptes Buch davor.', 'Stecke die 2 Kabel vom Kippschalter wieder in Klemme 1 und 2. Stecke dann Motor 01 bis 12 an Platine A, Platz 1 bis 12, und Motor 13 bis 24 an Platine B, Platz 1 bis 12.', 'Teste jeden Motor in der App. Klappe den Boden zu und drehe 4 Schrauben von außen ein.', app='kabel-motoren', kabel=lambda k: k['g'] == 'm' or k['id'] in ('s2', 's3'), tipp='Braunes Kabel ist GND. Es kommt an die Seite, an der GND steht.')
+schritt('Stecken und schließen', 'Lege den Sockel auf seine Vorderwand und die Bodenplatte wie ein aufgeklapptes Buch davor.', 'Schließe die 2 Kabel vom Kippschalter wieder an: eins in Klemme 1, eins an Vin+ vom Strom-Messer. Stecke dann Motor 01 bis 12 an Platine A, Platz 1 bis 12, und Motor 13 bis 24 an Platine B, Platz 1 bis 12.', 'Teste jeden Motor in der App. Klappe den Boden zu und drehe 4 Schrauben von außen ein.', app='kabel-motoren', kabel=lambda k: k['g'] == 'm' or k['id'] in ('s2', 's3'), tipp='Braunes Kabel ist GND. Es kommt an die Seite, an der GND steht.')
 fuege('arm', 'boden', d=[(0, 0, -1)]); z('arm', S('Bodenplatte an Haube'), 'schraube')
 
 # ------------------------------------------------------------------ 13 Haut

@@ -24,6 +24,7 @@ canvas#bild{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 h1{margin:0;font-weight:800;font-size:clamp(26px,7vw,46px);line-height:1.05;letter-spacing:-.01em}
 #funk{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px 0 14px;font-weight:600;font-size:15px}#funk i{width:11px;height:11px;border-radius:50%;background:#9fb9bf;flex:none}#funk[data-z=an] i{background:#6fe08a}#funk[data-z=sucht] i,#funk[data-z=weg] i{background:#ffc04d}#funk[aria-pressed=true]{background:#fff;color:#0f4c5c}
 #sagt{position:absolute;left:12px;bottom:66px;max-width:min(340px,calc(100% - 120px));margin:0;padding:8px 14px;border-radius:14px;background:#06303be0;color:#fff;font-size:15px;line-height:1.3;pointer-events:none}#sagt:empty{display:none}
+#karte{position:fixed;z-index:2;left:12px;right:12px;bottom:12px;padding:16px;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:0 0 0 2px var(--feld2),0 8px 30px #06303b80;line-height:1.3}#karte b{font-size:20px;font-weight:800}#karte p{margin:4px 0 0}#karte div{display:flex;gap:8px}#karte button{margin-top:14px;flex:1;padding:0 8px}body:has(#karte:not([hidden])) main{padding-bottom:190px}
 #blick{position:absolute;right:12px;top:12px;display:grid;gap:8px;justify-items:end}
 #blick button,#blick a{background:#06303bb0;color:#fff;border-radius:22px;padding:0 16px;font-weight:600;font-size:15px}
 #blick a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
@@ -64,14 +65,14 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .motor{display:grid;grid-template-columns:34px minmax(0,1fr) 52px;gap:4px 10px;align-items:center;width:100%;text-align:left;background:none;padding:8px 6px;border-radius:12px;border-bottom:1px solid var(--feld)}
 .motor b:first-child{font-size:18px}.motor output{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}.motor i{grid-column:2/4;height:8px;border-radius:4px;background:var(--feld2);overflow:hidden}.motor i::after{content:"";display:block;height:100%;width:100%;background:var(--aktiv);transform-origin:0 0;transform:scaleX(var(--w,0))}
 .motor small{color:var(--leise);font-size:13px;grid-column:2/4}.motor.an{color:var(--aufaktiv)}.motor.an small{color:inherit}.motor.an i::after{background:var(--koralle)}
-#richten{background:var(--feld);border-radius:14px;padding:14px;margin:8px 0 16px;display:grid;gap:8px}#richten h2{display:flex;justify-content:space-between;gap:12px;margin:0}#richten h3{font-size:16px;font-weight:800;margin:10px 0 0}#richten p{margin:0}#rkraft{display:contents}#richten .leise{color:inherit}#richten .knopf{background:var(--feld2)}#richten .zahlen button{font-size:16px;min-height:48px}.vier{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.vier button{padding:0}.stell{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:8px;align-items:center;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}.stell button{font-size:22px}#rprobe[data-gut=true]{font-weight:600}#rprobe[data-gut=false]{color:light-dark(#b32f10,#ffab96);font-weight:600}.haupt:disabled{background:var(--feld);color:var(--leise);cursor:default}#richtstart{margin-bottom:12px}
+#richten{background:var(--feld);border-radius:14px;padding:14px;margin:8px 0 16px;display:grid;gap:8px}#richten h2{display:flex;justify-content:space-between;gap:12px;margin:0}#richten h3{font-size:16px;font-weight:800;margin:10px 0 0}#richten p{margin:0}#rkraft{display:contents}#rstrom{font-weight:600;font-variant-numeric:tabular-nums}#rstrom[data-viel=true]{color:light-dark(#b32f10,#ffab96)}#richten .leise{color:inherit}#richten .knopf{background:var(--feld2)}#richten .zahlen button{font-size:16px;min-height:48px}.vier{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.vier button{padding:0}.stell{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:8px;align-items:center;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}.stell button{font-size:22px}#rprobe[data-gut=true]{font-weight:600}#rprobe[data-gut=false]{color:light-dark(#b32f10,#ffab96);font-weight:600}.haupt:disabled{background:var(--feld);color:var(--leise);cursor:default}#richtstart{margin-bottom:12px}
 ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}select{width:100%;font:inherit;color:inherit;min-height:48px;border:2px solid var(--feld2);border-radius:14px;background:var(--bg);padding:0 14px}#heimform{display:grid}
 .einladung{display:flex;align-items:center;gap:12px;background:var(--feld);border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:16px;font-weight:600}.einladung span{flex:1;line-height:1.25}
 #heim h2{margin-top:24px}#vorrat{margin-top:12px}details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 @media(max-width:340px){.gesten{grid-template-columns:repeat(3,minmax(0,1fr))}#sagt{padding:5px 12px;font-size:14px;line-height:1.25}}
 @media(max-height:700px) and (orientation:portrait){#blick{grid-template-columns:auto auto}#seite,#ganz{grid-column:1/3}#bauen{grid-area:3/1}#technik{grid-area:3/2}}
-@media(min-width:820px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px}#buehne{grid-row:1/3}nav{grid-column:2}main{grid-column:2}#lage{left:28px;top:24px}#sagt{left:28px;bottom:82px}#funk{left:28px;bottom:28px}#stopp{right:24px;bottom:24px;width:104px;height:104px;font-size:21px}#blick{right:24px;top:24px}}
-@media(max-height:480px) and (min-width:600px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#buehne{grid-row:1/3}nav,main{grid-column:2}}
+@media(min-width:820px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px}#buehne{grid-row:1/3}nav{grid-column:2}main{grid-column:2}#lage{left:28px;top:24px}#sagt{left:28px;bottom:82px}#karte{left:auto;width:396px}#funk{left:28px;bottom:28px}#stopp{right:24px;bottom:24px;width:104px;height:104px;font-size:21px}#blick{right:24px;top:24px}}
+@media(max-height:480px) and (min-width:600px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#buehne{grid-row:1/3}nav,main{grid-column:2}#karte{left:calc(50% + 12px);width:auto}}
 </style>
 </head>
 <body>
@@ -84,6 +85,7 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
   <button id="stopp" type="button">Stopp</button>
   <div id="laden"><span id="ladetext">Die Hand wird geladen</span><div><i id="ladebalken"></i></div></div>
 </div>
+<div id="karte" role="alert" hidden><b id="ktitel"></b><p id="ktext"></p><div><button class="haupt" id="kweiter" type="button">Weiter</button><button class="knopf" id="kzeigen" type="button">Motor zeigen</button></div></div>
 <nav role="tablist" aria-label="Steuerung">
   <button role="tab" type="button" data-tab="gesten" aria-selected="true">Gesten</button><button role="tab" type="button" data-tab="regler" aria-selected="false">Regler</button><button role="tab" type="button" data-tab="kamera" aria-selected="false">Kamera</button><button role="tab" type="button" data-tab="sprache" aria-selected="false">Sprache</button><button role="tab" type="button" data-tab="motoren" aria-selected="false">Motoren</button>
 </nav>
@@ -120,7 +122,7 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
     <div id="motorliste"></div>
     <div id="richten" hidden>
       <h2><span id="rname"></span> <output id="rwinkel"></output></h2>
-      <div class="zahlen" id="rfahrt"></div><div class="vier" id="rfein"></div><button class="knopf" id="reinbau" type="button"></button>
+      <div class="zahlen" id="rfahrt"></div><div class="vier" id="rfein"></div><button class="knopf" id="reinbau" type="button"></button><p id="rstrom" hidden></p>
       <h3>1. Mitte</h3><p class="leise">Tippe auf „Mitte“ und stecke den Hebel gerade auf. Steht er noch etwas schief, drehst du ihn hiermit gerade.</p>
       <div class="stell"><button class="knopf" id="mminus" type="button" aria-label="Mitte kleiner">−</button><output id="rmitte"></output><button class="knopf" id="mplus" type="button" aria-label="Mitte größer">+</button></div>
       <h3>2. Weg</h3><p class="leise">Zwischen 45° und 135° muss der Hebel genau eine Viertelumdrehung machen.</p>
@@ -135,7 +137,7 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
     </div></section>
   <section id="verbinden" hidden>
     <h2>Echte Hand</h2>
-    <p id="funktext" role="status"></p>
+    <p id="funktext" role="status"></p><p class="leise" id="funkstrom"></p>
     <button class="haupt" id="funkan" type="button">Verbinden</button>
     <ol id="funkhilfe">
       <li>Schalte den ESP32 ein. Seine kleine Lampe blinkt.</li>

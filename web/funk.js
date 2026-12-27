@@ -24,11 +24,13 @@ export function eckpunkte(von, P, genau = 0.4) {
 }
 
 export class Funk {
-  /** ids: Reihenfolge der Bewegungen. merk: { lies, setz }. uebernimm(q, motorenAn): die echte Hand steht so. neu(): Anzeige auffrischen. gesperrt(teile): der Aufpasser im ESP32 hat angehalten. */
-  constructor({ ids, merk, uebernimm, neu, gesperrt }) {
-    Object.assign(this, { ids, merk, uebernimm, neu, gesperrt }); this.zustand = 'aus'; this.grund = ''; this.info = {}; this.netze = null; this.wlan = ''; this.ms = null; this.empfang = 0; this.hand = '';
+  /** ids: Reihenfolge der Bewegungen. merk: { lies, setz }. uebernimm(q, motorenAn): die echte Hand steht so. neu(): Anzeige auffrischen. gesperrt(teile): der Aufpasser im ESP32 hat angehalten.
+   *  halt(): Die Hand macht gerade etwas Eigenes (ein Finger klemmt, kein Strom, zu viel Strom), die App soll aufhoeren, sich zu bewegen. */
+  constructor({ ids, merk, uebernimm, neu, gesperrt, halt }) {
+    Object.assign(this, { ids, merk, uebernimm, neu, gesperrt, halt }); this.zustand = 'aus'; this.grund = ''; this.info = {}; this.netze = null; this.wlan = ''; this.ms = null; this.empfang = 0; this.hand = '';
     this.ws = null; this.lauf = 0; this.nr = 0; this.zeiten = new Map(); this.zuletzt = 0; this.frei = false; this.abgleich = false;
     this.war = null; this.weg = []; this.vorher = 0;                       // zuletzt geschickte Stellung, Weg seitdem [{ ms, q }], Zeit des letzten Bilds
+    this.klemmer = []; this.strom = null; this.ruhestrom = 0; this.greift = false;                                                    // Motoren, die geklemmt haben. Strom aller Motoren in A (null: kein Strom-Messer), davon in Ruhe
     this.losSeit = 0; this.kal = null; this.richtet = null;                // Einstellungen der 24 Motoren [mitte, weg, umgekehrt, von, bis, mehr]; beim Einrichten { motor, winkel }
   }
   get an() { return this.zustand === 'an'; }
@@ -60,9 +62,9 @@ export class Funk {
   }
   async _einmal(ich, selbst, ms) {
     const { a, i } = await this._suche(selbst, ms); if (ich !== this.lauf) return;
-    if (i.fassung !== 3 || i.anzahl !== this.ids.length) { this.info = i; return this._setz('aus', 'fassung'); }
+    if (i.fassung !== 4 || i.anzahl !== this.ids.length) { this.info = i; return this._setz('aus', 'fassung'); }
     const ws = await this._oeffne(VON_SELBST.test(a) ? a : i.ip || a); if (ich !== this.lauf) return ws.close();
-    this.ws = ws; this.merk.setz('adresse', a); this.merk.setz('verbunden', true); this._vorstellung(i); this.frei = false; this.abgleich = true; this.zeiten.clear(); this.war = null; this.weg = []; this.losSeit = 0; this.richtet = null; this.kal = null; this.ms = null; this.gehoert = performance.now();
+    this.ws = ws; this.merk.setz('adresse', a); this.merk.setz('verbunden', true); this._vorstellung(i); this.frei = false; this.abgleich = true; this.zeiten.clear(); this.war = null; this.weg = []; this.losSeit = 0; this.richtet = null; this.kal = null; this.ms = null; this.hand = ''; this.strom = null; this.greift = false; this.gehoert = performance.now();
     ws.onmessage = e => { if (ws === this.ws) this._lies(e.data); }; ws.onclose = () => { if (ws === this.ws) this._verloren(); }; this._setz('an'); this._schick('G');
   }
   _vorstellung(i) { this.info = i; if (i.ip) this.merk.setz('heimadresse', i.ip); }
@@ -81,25 +83,31 @@ export class Funk {
     if (m.kal) { this.kal = m.kal; return this.neu(); }
     if (!Array.isArray(m.q) || m.q.length !== this.ids.length) return;
     const z = this.zeiten.get(m.nr); if (z) { const d = performance.now() - z; this.ms = this.ms === null ? d : this.ms * 0.8 + d * 0.2; for (const n of this.zeiten.keys()) if (n <= m.nr) this.zeiten.delete(n); }
-    this.empfang = m.e; const anders = this.hand !== m.z; this.hand = m.z;
+    const messer = m.i !== undefined; this.empfang = m.e; const anders = this.hand !== m.z || messer !== (this.strom !== null); this.hand = m.z; this.klemmer = m.k || []; this.strom = messer ? m.i / 100 : null; this.ruhestrom = (m.r || 0) / 100;
     // Nach dem Verbinden, einem Stopp oder einer Luecke gilt, was die echte Hand meldet. Erst danach folgt sie wieder.
+    if (this.richtet && anders) this.neu();
     if (document.hidden || this.richtet) return;                         // App liegt im Hintergrund: die Hand haelt von allein und wartet
     if (m.z === 'folgt') this.losSeit = 0; else if (this.losSeit && performance.now() - this.losSeit < 800) return;                     // das Los ist noch unterwegs
-    if (this.abgleich ? m.z !== 'folgt' && m.z !== 'richtet' : m.z === 'verloren' || this.frei && m.z !== 'folgt') {
+    const eigen = m.z === 'klemmt' || m.z === 'ueberlast';
+    if (m.z === 'loest' || m.z === 'stromlos') {                          // ein Finger faehrt gerade zurueck, oder der Kippschalter ist aus: Bis das vorbei ist, hilft kein Los. Dann wird neu abgeglichen
+      if (anders) { this.halt(); if (m.z === 'stromlos') this.uebernimm(Object.fromEntries(this.ids.map((i, k) => [i, m.q[k] / 10])), false); } this.frei = false; this.abgleich = true;
+    } else if (this.abgleich ? m.z !== 'folgt' && m.z !== 'richtet' : m.z === 'verloren' || this.frei && m.z !== 'folgt') {
+      if (eigen) this.halt();
       this.abgleich = false; this.war = null; this.weg = []; this.uebernimm(Object.fromEntries(this.ids.map((i, k) => [i, m.q[k] / 10])), !!m.an);
-      if (m.z === 'gestoppt' || m.z === 'gesperrt') { this.frei = false; if (m.z === 'gesperrt') this.gesperrt((m.w || '').split(' ')); } else this._los();
+      if (m.z === 'gestoppt' || m.z === 'gesperrt' || eigen) { this.frei = false; if (m.z === 'gesperrt') this.gesperrt((m.w || '').split(' ')); } else this._los();
     }
     if (anders) this.neu();
   }
   _schick(t) { if (this.ws?.readyState === 1) this.ws.send(t); }
 
-  /** In jedem Bild aufrufen. Schickt hoechstens 20-mal je Sekunde, ohne Aenderung alle 0,3 s ein Lebenszeichen. */
-  takt(t, q) {
+  /** In jedem Bild aufrufen. Schickt hoechstens 20-mal je Sekunde, ohne Aenderung alle 0,3 s ein Lebenszeichen. greift: Druecken ist gerade gewollt. */
+  takt(t, q, greift = false) {
     if (!this.an) return;
     if (t - this.gehoert > 3000) { const w = this.ws; this.ws = null; w?.close(); return this._verloren(); }          // Handy ist aus dem WLAN: der Browser merkt es erst viel spaeter
     const ms = Math.min(100, t - this.vorher), L = this.ids.map(i => q[i]); this.vorher = t;
     if (this.richtet) { if (t - this.zuletzt > 250) { this.zuletzt = t; this._schick(`E ${this.richtet.motor} ${Math.round(this.richtet.winkel * 10)}`); } return; }
     if (!this.frei) return;
+    if (greift !== this.greift) { this.greift = greift; this._schick('A ' + +greift); }
     if (!this.war) this.war = L;
     if (L.some((x, i) => x !== (this.weg.at(-1)?.q || this.war)[i])) this.weg.push({ ms, q: L });
     if (t - this.zuletzt < 49 || !this.weg.length && t - this.zuletzt < 300) return;
@@ -107,7 +115,7 @@ export class Funk {
     this.zuletzt = t; for (const p of this.weg.length ? eckpunkte(this.war, this.weg) : [{ ms: 50, q: L }]) this._schick(`Q ${++this.nr} ${p.ms} ${p.q.map(x => Math.round(x * 10)).join(' ')}`);
     this.zeiten.set(this.nr, t); this.war = L; this.weg = [];
   }
-  _los() { this.frei = true; this.losSeit = performance.now(); this._schick('L'); }
+  _los() { this.frei = true; this.greift = false; this.losSeit = performance.now(); this._schick('L'); }
   stopp() { if (!this.an) return; this.frei = false; this.richtet = null; this.losSeit = 0; this.abgleich = true; this._schick('S'); }
   /** Einrichten: nur dieser Motor bekommt ein Signal und dreht langsam auf diesen Winkel (0-180). Die Hand folgt so lange nicht. */
   richte(motor, winkel) { if (!this.an) return; this.frei = false; this.abgleich = true; this.richtet = { motor, winkel }; this.zuletzt = 0; }

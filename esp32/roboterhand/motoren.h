@@ -43,3 +43,30 @@ struct Motoren {
     if (an) digitalWrite(AUS_DRAHT, LOW);
   }
 };
+
+// Der Strom-Messer INA260 (Loetbruecke A1 zu = Adresse 0x44) sitzt im Plus-Draht aller Motoren. Register nach dem Datenblatt: https://www.ti.com/lit/ds/symlink/ina260.pdf
+struct StromMesser {
+  static const uint8_t ADRESSE = 0x44, EINSTELLUNG = 0x00, STROM = 0x01, SPANNUNG = 0x02, HERSTELLER = 0xFE;
+  static const uint16_t MITTELN = 0x6427;                      // Mittel aus 16 Messungen, Strom 1,1 ms und Spannung 0,14 ms lang: alle 19,84 ms ein neuer Wert
+  Messung m; bool da = false, strom = false; int pech = 0; uint32_t gesucht = 0;
+
+  static bool lies(uint8_t reg, uint16_t& w) {
+    Wire.beginTransmission(ADRESSE); Wire.write(reg); if (Wire.endTransmission(false) != 0 || Wire.requestFrom(ADRESSE, (uint8_t)2) != 2) return false;
+    w = Wire.read() << 8; w |= Wire.read(); return true;
+  }
+  static bool stellEin() { Wire.beginTransmission(ADRESSE); Wire.write(EINSTELLUNG); Wire.write(MITTELN >> 8); Wire.write(MITTELN & 255); return Wire.endTransmission() == 0; }
+  /** Alle 10 ms: abwechselnd Spannung und Strom. Fehlt er, wird er alle 2 s gesucht, und die Hand laeuft ohne Klemm-Schutz weiter. */
+  const Messung& miss(uint32_t t) {
+    uint16_t w; m.neu = false;
+    if (!da) {
+      if (gesucht && t - gesucht < 2000) return m;
+      gesucht = t ? t : 1; if (lies(HERSTELLER, w) && w == 0x5449 && stellEin()) { da = true; strom = false; pech = 0; gesucht = t; }
+      return m;
+    }
+    if (!m.da && t - gesucht < 50) return m;                   // der erste Wert ist noch nicht fertig
+    if (!lies(strom ? STROM : SPANNUNG, w)) { if (++pech >= 3) { da = false; m = Messung(); gesucht = t; } return m; }
+    pech = 0;
+    if (strom) { m.ampere = fabsf((int16_t)w * 0.00125f); m.neu = m.da = true; } else m.volt = w * 0.00125f;                 // andersherum eingebaut ist der Strom negativ, das macht nichts
+    strom = !strom; return m;
+  }
+};

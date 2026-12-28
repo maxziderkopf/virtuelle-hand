@@ -200,8 +200,8 @@ z('d2', 'Daumen Träger'); z('d2', [dm[1]], 'mutter'); fuege('d2', 'd1'); z('d2'
 z('d3', 'Daumen Mittelhand'); z('d3', M('Daumen seitlich'), 'mutter'); fuege('d3', 'd2'); z('d3', S('Daumen seitlich'), 'schraube')
 schritt('Daumen einsetzen', 'Lege die Mutter in das Schwenkteil, das ist der Daumenballen.', 'Schiebe den Zapfen der Mittelhand hinein und drehe die Quer-Schraube ein.', tipp='Der Daumen soll sich leicht rollen lassen. Prüfe das, bevor die Seile kommen.')
 z('daumen', 'Daumen Schwenkteil'); z('daumen', M('Schwenkteil'), 'mutter'); fuege('daumen', 'd3'); z('daumen', S('Schwenkteil'), 'schraube')
-schritt('Seile: Daumen', 'Presse an jedes der 10 Seile eine Hülse.', 'Schiebe 8 Seile in den Daumen, bis die Hülse am Absatz anliegt. Sie finden ihren Weg allein und kommen unten in der Mitte vom Schwenkteil heraus.', 'Die 2 Schwenk-Seile steckst du unten außen in das Schwenkteil. Sie kommen in der Rille am Rand heraus.',
-        tipp='Halte den Daumen gestreckt und gerade. Hakt ein Seil: 1 cm zurück, etwas drehen, noch einmal schieben. Klebe an jedes Ende ein Stück Klebeband mit der Motor-Nummer.', seile=ZEHN, seil=1, bg='daumen')
+schritt('Seile: Daumen', 'Presse an jedes der 10 Seile eine Hülse.', 'Schiebe 8 Seile vorn in den Daumen. An jedem Gelenk kommt die Spitze außen heraus: Greife sie mit der Pinzette und stecke sie in das nächste Loch gegenüber.', 'Schiebe weiter, bis die Hülse am Absatz anliegt. Im Daumenballen finden die Seile ihren Weg allein und kommen unten in der Mitte heraus.', 'Die 2 Schwenk-Seile steckst du unten außen in das Schwenkteil. Sie kommen in der Rille am Rand heraus.',
+        tipp='Halte den Daumen gestreckt und gerade. Hakt ein Seil: 1 cm zurück, etwas drehen, noch einmal schieben. Klebe an jedes Ende ein Stück Klebeband mit der Motor-Nummer.', seile=ZEHN, seil=1, bg='daumen', bild='gelenk')
 schritt('Daumen-Fuß', 'Schiebe das Ende von jedem Schwenk-Seil durch das Loch in seiner Kappe. Setze die 2 Kappen dann von beiden Seiten auf.', 'Fädle alle 10 Seile durch ihre Löcher in der Fuß-Platte und schiebe die Platte bis an die Kappen.', tipp='Die Farben im Bild zeigen dir, welches Seil durch welches Loch geht.', seile=ZEHN, blick=(-0.1, 0.22, -0.97))
 z('daumen', ['Daumen Kappe vorn', 'Daumen Kappe hinten']); z('daumen', 'Daumen Fuß-Platte', d=[(-1, 0, 0)])
 schritt('Daumen an die Hand', 'Schiebe jedes Seil in den Schlauch genau gegenüber. Vergleiche dabei die Motor-Nummern.', 'Stecke die 10 Schläuche hinten in die Fuß-Platte und drücke den Fuß an die Hand. Die Schläuche rutschen dabei zurück.', 'Schwenke den Daumen zur Handfläche, dann kommst du an alle 4 Schrauben. Drehe sie ein.',
@@ -211,7 +211,8 @@ fuege('arm', 'daumen'); z('arm', S('Daumen-Fuß an Handfläche'), 'schraube', da
 # ------------------------------------------------------------------ 10 Seile
 K('Seile einfädeln', 'Presse an jedes Seil zuerst am Tisch eine Hülse. Dann schiebst du es vom Finger zum Motor.')
 for g, t in LANG.items():
-    schritt('Seile: ' + t, 'Schiebe jedes Seil vorn in sein Loch, bis die Hülse am Absatz anliegt.', 'Klebe am anderen Ende ein Stück Klebeband mit der Motor-Nummer an.', tipp='Trage eine Schutzbrille. Abgeschnittene Drähte sind spitz und federn.', seile=seil(g), seil=1, bg='arm')
+    schritt('Seile: ' + t, 'Schiebe jedes Seil vorn in sein Loch. An jedem Gelenk kommt die Spitze außen heraus: Greife sie mit der Pinzette und stecke sie in das nächste Loch gegenüber.', 'Schiebe weiter, bis das Seil am Motor herauskommt und die Hülse am Absatz anliegt.', 'Klebe am anderen Ende ein Stück Klebeband mit der Motor-Nummer an.',
+            tipp='Trage eine Schutzbrille: Die Drähte sind spitz und federn. Weicht das Seil am Gelenk aus, halte die Rille mit dem Finger zu. Hängt die Spitze fest, hebe sie mit einer Nähnadel heraus.', seile=seil(g), seil=1, bg='arm', bild='gelenk')
 schritt('Seil „wölben zu“', 'Schiebe das Seil von oben schräg durch das Loch im großen Hand-Deckel.', seile=[i for i in seil('W') if 'zu' in SEILE[i]['name']], seil=1, bg='arm')
 
 # ------------------------------------------------------------------ 11 Motoren an den Arm

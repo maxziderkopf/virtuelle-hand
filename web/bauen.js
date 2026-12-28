@@ -313,6 +313,15 @@ const malen = {
     $('teile').replaceChildren(...[...zahl].map(([k, [f, a, e]]) => li(f, a + ' ×', k, e)), ...zeug.map(w => li(null, '', w))); $('brauchst').textContent = zahl.size ? ueber : 'Werkzeug'; $('brauchst').hidden = !zahl.size && !zeug.length;
   },
   text(l) { $('text').replaceChildren(...l.map(t => { const e = neu('li'); e.append(neu('span', '', t)); return e; })); },
+  /** Kleine Zeichnung zum Text. 'gelenk': Seil-Spitze am Gelenk greifen und in das naechste Loch stecken (Schnitt von der Seite) */
+  skizze(was) {
+    $('skizze').hidden = !was; if (!was || $('skizze').firstChild) return;
+    const glied = '<path d="M0 14H92A44 44 0 0 1 131 78H56V102H0Z" fill="var(--feld2)"/><path d="M200 14H111A48 48 0 0 1 111 102H200Z" fill="var(--feld2)"/><path d="M0 84H56M132 84H200" stroke="var(--bg)" stroke-width="11"/><circle cx="92" cy="52" r="11" fill="var(--leise)"/>', seil = d => `<path d="${d}" fill="none" stroke="var(--koralle)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const bilder = [['Die Spitze kommt heraus.', seil('M198 84H136C118 84 106 96 98 122')],
+      ['Stecke sie in das Loch gegenüber.', seil('M198 84H142C120 84 118 98 122 112C128 136 98 142 84 118C78 106 70 88 48 84') + '<path d="M124 160 88 122M104 164 79 126" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>'],
+      ['Schiebe sie hinein, bis die Schlaufe weg ist.', seil('M198 84H2') + '<path d="M96 134H40m12-12-12 12 12 12" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>']];
+    $('skizze').innerHTML = bilder.map(([t, b]) => `<li><svg viewBox="0 0 200 168" aria-hidden="true">${glied}${b}</svg>${t}</li>`).join('');
+  },
   tipp(t) { $('tipp').hidden = !t; $('tipp').replaceChildren(neu('b', '', 'Tipp'), t ?? ''); },
   daten(l) { $('motor').replaceChildren(...l.flatMap(([a, b]) => [neu('dt', '', a), neu('dd', '', b)])); },
   /** Knopf in die App ('motoren', 'motoren&motor=5', 'regler&motor=5', 'regler&motor=5&gerade', 'verbinden') oder zum Kabelplan ('kabel-m05') */
@@ -335,7 +344,7 @@ function zeige(n, sofort) {
   if (v) { const b = $('nummern').children[motor - 1]; $('nummern').scrollLeft = b.offsetLeft - $('nummern').clientWidth / 2 + 24; }
   // 3D
   const da = D.gruppen[s.bg].slice(0, s.da); buehne.zeige(s, da, straenge(n, s)); buehne.dazu = null; if (s0.kabel) { buehne.zeigeKabel(s0.kabel, null, !!s0.kurz); if (s0.bg === 'boden') buehne.dazu = s0.kabel; } malen.roentgen(!!s0.blick?.x || !s.z.length && !!s0.seile); buehne.blick(s0.blick?.r ?? RICHTUNG, sofort); if (ruhig.matches) buehne.ende(); else buehne.spiele(); $('sagt').textContent = '';
-  malen.teile(s.z, s.wz); malen.text(s0.text); malen.tipp(s0.tipp); malen.verweis(s0.app); $('nochmal').hidden = !s0.varianten && s0.z.every(z => z.schon);
+  malen.teile(s.z, s.wz); malen.text(s0.text); malen.skizze(s0.bild); malen.tipp(s0.tipp); malen.verweis(s0.app); $('nochmal').hidden = !s0.varianten && s0.z.every(z => z.schon);
   seilListe(s0);
   $('zurueck').disabled = !n; $('weiter').textContent = v ? (fertig.has(name(n, motor)) ? 'Nächster Motor' : `Motor ${zwei(motor)} fertig`) : n === S.length - 1 ? 'Alles fertig' : 'Fertig, weiter';
   $('inhalt').scrollTop = 0; stand();

@@ -53,7 +53,7 @@ export function reparaturHilfe({ D, buehne, T, $, neu, merk, css, zwei, FARBEN, 
     $('motor').hidden = !s.winkel; if (s.winkel) malen.daten([['Motor', zwei(a.m)], ['bewegt', mo.n], ['Einbau-Winkel', Math.round(mo.w) + '°']]);
     $('rsorte').hidden = !s.ohne; document.querySelectorAll('#rsorte button').forEach((b, j) => b.setAttribute('aria-pressed', !!j === ohne));
     $('renden').hidden = !s.enden; if (s.enden) $('renden').replaceChildren(...s.marken.map(([t], j) => { const b = neu('button'); b.append(neu('span', '', 'von nahem'), neu('b', '', t)); b.setAttribute('aria-pressed', false); b.onclick = () => { nah = nah === j ? null : j; schau(); if (!ruhig.matches) buehne.spiele(); }; return b; })); else $('renden').replaceChildren();
-    bild(s, sofort); malen.teile(z, s.wz, s.ab ? 'Das kommt ab' : 'Das kommt dran'); malen.text((s.ohne && ohne ? s.ohne : s.x).map(i => W[i])); malen.tipp(s.ohne && ohne && s.kabel !== undefined ? '' : W[s.tipp]); malen.verweis(s.app === 'gerade' ? `regler&motor=${a.m}&gerade` : /^(motoren|regler)$/.test(s.app) ? `${s.app}&motor=${a.m}` : s.app, s.app?.startsWith('kabel'));
+    bild(s, sofort); malen.teile(z, s.wz, s.ab ? 'Das kommt ab' : 'Das kommt dran'); malen.text((s.ohne && ohne ? s.ohne : s.x).map(i => W[i])); malen.skizze(s.bild); malen.tipp(s.ohne && ohne && s.kabel !== undefined ? '' : W[s.tipp]); malen.verweis(s.app === 'gerade' ? `regler&motor=${a.m}&gerade` : /^(motoren|regler)$/.test(s.app) ? `${s.app}&motor=${a.m}` : s.app, s.app?.startsWith('kabel'));
     $('zurueck').disabled = false; $('weiter').textContent = n === a.l.length - 1 ? 'Alles fertig' : 'Fertig, weiter'; $('inhalt').scrollTop = 0; malen.stand((n + 1) / a.l.length);
   }
 

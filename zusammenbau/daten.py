@@ -147,7 +147,7 @@ STAND, schritte = {}, []
 for j, s in enumerate(F.SCHRITTE):
     q = dict(k=s['kap'], titel=s['titel'], text=s['text'])
     if s['tipp']: q['tipp'] = s['tipp']
-    for k in ('motor', 'schlauch', 'seil', 'ohne_kurz', 'app'):
+    for k in ('motor', 'schlauch', 'seil', 'ohne_kurz', 'app', 'bild'):
         if s.get(k): q[k] = s[k]
     if 'seile' in s: q['seile'] = [i for i in s['seile'] if not (s.get('ohne_kurz') and F.SEILE[i]['motor'] is None)]
     if s.get('varianten'): q['varianten'] = [dict(nr=v['nr'], **einer(v)) for v in s['varianten']]

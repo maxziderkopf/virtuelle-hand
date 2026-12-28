@@ -197,6 +197,13 @@ def seil_marken(r, i, v=0):
 
 def laenge(r): return int(np.ceil((SEILE[r]['ls'] + 100) / 10) * 10)
 RAUS = 'Schiebe das alte Seil vom Motor aus nach vorn, bis seine Hülse herauskommt. Ziehe es dort heraus.', 'Ist es gerissen, hole das Stück mit der Hülse mit einer spitzen Pinzette. Den Rest ziehst du am Motor heraus.'
+def am_gelenk(r):
+    """An den Gelenken liegt das Seil in einer schmalen, offenen Rille. Blind trifft die Spitze das naechste Loch fast nie (nachgerechnet), von aussen mit der Pinzette etwa jedes zweite Mal.
+    Allein findet es nur an Stellen ohne Gelenk: rollen und schwenken am Daumen, woelben, Handgelenk seitlich"""
+    n, g = SEILE[r]['name'], SEILE[r]['gruppe']
+    if g == 'W' or n.startswith(('rollen', 'schwenken')) or g == 'HG' and 'beugen' not in n: return ''
+    wo = 'Im Handgelenk' if g == 'HG' else 'An jedem Gelenk' if n.startswith(('Glieder', 'Spitze')) else 'Am Gelenk'
+    return wo + ' kommt die Spitze außen heraus: Greife sie mit der Pinzette und stecke sie in das %sLoch gegenüber.' % ('nächste ' if 'jedem' in wo else '')
 def seil_ersetzen(r):
     s = SEILE[r]; i = s['motor']; A = Auftrag('s%02d' % r, 'seil', i, r); weg = ab(AB_SEIL, i); u = i in UNTEN; frei, t1, x1, t2, x2, dazu = vorn_frei(r)
     p = next(k for k, q in enumerate(SEILE) if q['motor'] == i and k != r); ri = RILLE[rille(r)]; marke = round(s['ls'] - 5.6)              # der Weg endet 5,6 mm hinter der Klemm-Schraube
@@ -212,7 +219,7 @@ def seil_ersetzen(r):
         A('Klemme lösen', heil, 'Drehe die Klemm-Schraube 2 Umdrehungen auf, nicht ganz heraus. Sie hält beide Seile.', zuege=[hell(klemme(i))], werk=dict(k=klemme(i), art='inbus', mm=2, r=-1), blick=blick(i))
     else: A('Klemme lösen', heil, 'Drehe die Klemm-Schraube 2 Umdrehungen auf, nicht ganz heraus. Sie hält beide Seile.', zuege=[hell(klemme(i))], werk=dict(k=klemme(i), art='inbus', mm=2, r=-1), blick=blick(i))
     A('Altes Seil herausziehen', RAUS[0] + (' Biege die weißen Schläuche davor zur Seite.' if r in (0, 1) else ''), RAUS[1], seil=r, ab=1, glas=1, marken=seil_marken(r, i), enden=1)
-    A('Neues Seil einfädeln', 'Schiebe das neue Seil dort hinein, wo das alte herauskam, bis die Hülse am Absatz anliegt.', 'Es kommt am Motor aus seinem Schlauch heraus.', tipp='Halte dabei %s gerade. Geht es schwer, drehe das Seil zwischen den Fingern.' % ('das Handgelenk' if s['gruppe'] in ('HG', 'W') else wer(i)[1] + ' und das Handgelenk'), seil=r, glas=1, marken=seil_marken(r, i), enden=1)
+    A('Neues Seil einfädeln', 'Schiebe das neue Seil dort hinein, wo das alte herauskam.', am_gelenk(r), 'Schiebe weiter, bis es am Motor aus seinem Schlauch herauskommt und die Hülse am Absatz anliegt.', bild='gelenk' if am_gelenk(r) else None, tipp='Halte dabei %s gerade. Geht es schwer, drehe das Seil zwischen den Fingern.' % ('das Handgelenk' if s['gruppe'] in ('HG', 'W') else wer(i)[1] + ' und das Handgelenk'), seil=r, glas=1, marken=seil_marken(r, i), enden=1)
     if u:
         A('Seil festklemmen', 'Lege das neue Seil unter die Klemm-Schraube. Deine Marke liegt genau unter ihr. Drehe sie fest.', 'Lass 3 cm stehen, schneide den Rest ab und klebe das Ende außen auf die Rolle.', tipp='Das neue Seil gehört in %s.' % ri, zuege=[hell(klemme(i))], werk=dict(k=klemme(i), art='inbus', mm=2, r=1), blick=blick(i), seil=r)
         A('Rolle wieder einsetzen', 'Wickle beide Seile in ihre Rillen und schiebe die Rolle von außen vor den Motor.', '%s. Drehe die Rolle so, dass die Klemm-Schraube steht wie im Bild, und drücke sie auf die Welle.' % halte(i), 'Halte die Rolle fest und drehe die kleine Schraube wieder in die Mitte.', zuege=z_rolle_aussen(i), wz=['kreuz'], blick=blick(i))
@@ -223,7 +230,8 @@ def seil_ersetzen(r):
     a_schalen_dran(A, weg)
 
 
-# Die 8 Seile durch die Mitte vom Daumen: Durch den Daumen findet ein neues Seil allein (nachgerechnet rund 9 von 10 Versuchen). Aber zwischen Daumen und
+# Die 8 Seile durch die Mitte vom Daumen: Durch den Daumenballen findet ein neues Seil allein (nachgerechnet rund 9 von 10 Versuchen), an den Gelenken davor
+# muss man helfen (am_gelenk). Aber zwischen Daumen und
 # Fuss-Platte warten 8 Loecher dicht nebeneinander, blind trifft es dort nur in 0 ... 9 von 100 Versuchen sein eigenes. Darum geht der Daumen dafuer 2 cm
 # von der Hand weg: Die Platte bleibt dran, die anderen 9 Seile stecken noch in ihren Loechern, genau eins ist frei.
 DAUMEN_M = (8, 9, 16, 17, 20); WEIT = 24.0
@@ -246,8 +254,8 @@ def daumen_seil_ersetzen(r):
     A('Altes Seil herausziehen', *RAUS, seil=r, ab=1, glas=1, marken=seil_marken(r, i), enden=1)
     A('Daumen abnehmen', 'Schwenke den Daumen zur Handfläche, dann kommst du an alle 4 Schrauben vom Daumen-Fuß. Drehe sie heraus.', 'Halte die 2 Kappen am Daumen fest und ziehe ihn langsam 2 cm von der Hand weg. Die Platte dahinter bleibt an der Hand.',
       tipp='Klebeband hält die 2 Kappen zusammen. Die anderen 9 Daumen-Seile laufen einfach mit.', zuege=ab_, ab=1, blick=von)
-    A('Neues Seil einfädeln', 'Schiebe das neue Seil dort hinein, wo das alte herauskam, bis es unten in der Mitte vom Daumen herauskommt.', 'In der Platte ist jetzt genau ein Loch frei. Stecke das Seil mit der Pinzette hinein und schiebe es weiter, bis es am Motor herauskommt und seine Hülse am Absatz anliegt.',
-      tipp='Halte den Daumen gestreckt. Hakt das Seil: 1 cm zurück, etwas drehen, noch einmal schieben.', seil=r, glas=1, enden=1, marken=[(m := seil_marken(r, i, v))[0], ['An der Platte', [round(float(x), 1) for x in platten_loch(r)], BLICKE.get('platte%02d' % r) or (.4, -.1, .9)], m[1]])
+    A('Neues Seil einfädeln', 'Schiebe das neue Seil dort hinein, wo das alte herauskam.', am_gelenk(r), 'Schiebe weiter, bis es unten in der Mitte vom Daumen herauskommt.', 'In der Platte ist jetzt genau ein Loch frei. Stecke das Seil mit der Pinzette hinein und schiebe es weiter, bis es am Motor herauskommt und seine Hülse am Absatz anliegt.',
+      tipp='Halte den Daumen gestreckt. Hakt das Seil: 1 cm zurück, etwas drehen, noch einmal schieben.', seil=r, glas=1, enden=1, bild='gelenk' if am_gelenk(r) else None, marken=[(m := seil_marken(r, i, v))[0], ['An der Platte', [round(float(x), 1) for x in platten_loch(r)], BLICKE.get('platte%02d' % r) or (.4, -.1, .9)], m[1]])
     A('Daumen anschrauben', 'Drücke den Daumen mit den 2 Kappen wieder an die Hand. Ziehe dabei alle 10 Seile an den Motoren leicht straff, damit keins einklemmt.', 'Drehe die 4 Schrauben ein.', zuege=ab_, blick=von)
     A('Seile festklemmen', 'Halte den Daumen gerade. Ziehe an Motor 08, 09, 16, 17 und 20 beide Seile straff und drehe die Klemm-Schraube fest.', 'Drehe die 5 Spann-Schrauben nach links, bis alles straff ist.', 'Schneide das neue Seil 3 cm hinter der Klemme ab. Klebe alle Enden außen auf die Rollen.', tipp='Das neue Seil gehört in %s.' % RILLE[rille(r)], zuege=[fuenf], blick=(.75, -.9, .25))
     A('Daumen testen', EIN, 'Schiebe in der App alle Regler vom Daumen langsam an beide Enden. ' + WIEDER_AUS, tipp='Bleibt er vor dem Ende stehen, ist ein Seil zu kurz geklemmt: diese Klemme noch einmal lösen.', zuege=[hell(*[k for k in daumen if 'lage' in I[k]], name='Der ganze Daumen')], app='regler', blick=von)
@@ -291,7 +299,7 @@ def fuer_app(nr, fl, kabel_nr, blick_von):
         for s in a['schritte']:
             q = dict(t=nummer(wl, s['titel']), x=[nummer(wl, x) for x in s['text']], z=nummer(zl, [ein_zug(z) for z in s['zuege']]))
             if s['tipp']: q['tipp'] = nummer(wl, s['tipp'])
-            for k in ('ab', 'zurueck', 'glas', 'enden', 'winkel', 'app'):
+            for k in ('ab', 'zurueck', 'glas', 'enden', 'winkel', 'app', 'bild'):
                 if s.get(k): q[k] = s[k]
             if 'ohne' in s: q['ohne'] = [nummer(wl, x) for x in s['ohne']]
             if 'seil' in s: q['seil'] = s['seil'] if isinstance(s['seil'], list) else [s['seil']]

@@ -38,6 +38,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 #teile li{display:grid;grid-template-columns:18px 40px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;font-weight:600}#teile b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .farbe{width:18px;height:18px;border-radius:50%;border:2px solid light-dark(#0d2b3340,#ffffff50)}.farbe.eckig{border-radius:4px}
 #text{counter-reset:t}#text li{counter-increment:t;display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;margin-bottom:10px}#text li::before{content:counter(t);font-weight:800;color:var(--leise)}
+#skizze{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 4px;font-size:14px;line-height:1.3;font-weight:600}#skizze svg{display:block;width:100%;margin-bottom:6px}
 #seile{margin-top:20px}.seilnamen li{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:600}#seile .leise{margin:10px 0 0}
 #tipp{background:var(--feld);border-radius:14px;padding:12px 14px;margin:16px 0 0}#tipp b{display:block}
 #motor,#kdaten{background:var(--feld);border-radius:14px;padding:12px 14px;margin:0 0 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px}#motor dt,#kdaten dt{color:light-dark(#3a5963,#b9d5da)}#motor dd,#kdaten dd{margin:0;font-weight:600}
@@ -81,7 +82,7 @@ summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-nume
     <dl id="motor"></dl>
     <div id="renden" role="group" aria-label="Seil-Ende von nahem zeigen" hidden></div>
     <h2 id="brauchst">Das brauchst du</h2><ul id="teile"></ul>
-    <h2>So geht es</h2><div id="rsorte" role="group" aria-label="Mit oder ohne Löten" hidden></div><ol id="text"></ol>
+    <h2>So geht es</h2><div id="rsorte" role="group" aria-label="Mit oder ohne Löten" hidden></div><ol id="text"></ol><ol id="skizze" hidden></ol>
     <a class="haupt" id="inapp" hidden></a>
     <div id="seile"></div>
     <p id="tipp"></p>
@@ -91,7 +92,7 @@ summary span{font-weight:600;font-size:15px;color:var(--leise);font-variant-nume
     <p id="wege"><a class="knopf" id="heim" href="./">Zur Hand zurück</a> <button class="knopf" id="kabelauf" type="button">Kabelplan</button> <button class="knopf" id="repauf" type="button">Reparieren</button> <a class="knopf" id="funk" href="./?tab=verbinden">Hand verbinden</a></p>
     <p id="planstand"></p>
     <div id="kapitel"></div>
-    <h2>Werkzeug</h2><p>Inbus 2,5 mm mit Kugelkopf, Inbus 2 mm als Winkel-Schlüssel, Inbus 3 mm, Zange für Quetschhülsen, Seitenschneider, Cutter-Messer, Schutzbrille, Sekundenkleber.</p>
+    <h2>Werkzeug</h2><p>Inbus 2,5 mm mit Kugelkopf, Inbus 2 mm als Winkel-Schlüssel, Inbus 3 mm, Zange für Quetschhülsen, Seitenschneider, spitze Pinzette, Nähnadel, Cutter-Messer, Schutzbrille, Sekundenkleber.</p>
   </section>
   <section id="kabel" hidden>
     <div id="sorte" role="group" aria-label="Welche Kabel"></div>

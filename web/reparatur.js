@@ -3,10 +3,10 @@ const WER = { Daumen: 'der Daumen', Handgelenk: 'das Handgelenk', Handfläche: '
 const NAH = 24, VON = { links: [-1, .28, .45], rechts: [1, .28, .45], oben: [.55, .3, 1], unten: [.55, .3, -1] };
 
 export function reparaturHilfe({ D, buehne, T, $, neu, merk, css, zwei, FARBEN, ruhig, malen, zuSchritt }) {
-  const { auftraege: A, schritte: S, zuege: Z, worte: W, mitte, motor: SERVO, rolle: ROLLE, daumen: DAUMEN } = D.rep, GLAS = D.gruppen.arm.filter(i => D.teile[i].t === undefined && !SERVO.includes(i));
+  const { auftraege: A, schritte: S, zuege: Z, worte: W, mitte, motor: SERVO, rolle: ROLLE, daumen: [DAUMEN] } = D.rep, GLAS = D.gruppen.arm.filter(i => D.teile[i].t === undefined && !SERVO.includes(i));
   let motor = 0, a = null, n = 0, nah = null; const vek = p => new T.Vector3(...p), wer = m => { const g = D.seile.find(q => q.m === m)?.g; return WER[g] ?? (g ? 'der ' + g : 'der Unterarm'); };
   const ARM = new T.Sphere(new T.Vector3(0, 0, 226), 212);                                // so nah, dass man die Motoren im Unterarm noch mit dem Finger trifft
-  const seilName = x => x.s.length > 1 ? 'schwenken' : D.seile[x.s[0]].n, titel = x => `Motor ${zwei(x.m)}` + (x.art === 'motor' ? ' tauschen' : x.art === 'seil' ? `, Seil „${seilName(x)}“` : ' nachspannen');
+  const seilName = x => D.seile[x.s[0]].n, titel = x => `Motor ${zwei(x.m)}` + (x.art === 'motor' ? ' tauschen' : x.art === 'seil' ? `, Seil „${seilName(x)}“` : ' nachspannen');
 
   // ---------------------------------------------------------------- Was ist noch dran?
   /** Schritt s auf den Stand anwenden: abbauen nimmt weg, anbauen setzt hin, h = Teil bleibt nur verschoben haengen */
@@ -25,11 +25,11 @@ export function reparaturHilfe({ D, buehne, T, $, neu, merk, css, zwei, FARBEN, 
   // ---------------------------------------------------------------- Ein Schritt
   function bild(s, sofort) {
     const z = Z[s.z], v = stand(a, n), wo = new Map(v.wo), ganzerWeg = !!s.seil && !z.length, anders = s.kabel !== undefined && !!s.ohne && merk.lies('ohneLoeten', false); if (!s.ab) anwenden(s, new Set(v.da), wo);       // wo = Lage, wenn alles aus diesem Schritt dran ist
-    const geht = i => i !== undefined && (wo.has(i) || z.some(q => !q.schon && q.n.includes(i))), rolle = ROLLE[a.m - 1], los = geht(rolle), daumen = geht(DAUMEN), straenge = [], lose = []; let bunt = 1;
+    const geht = i => i !== undefined && (wo.has(i) || z.some(q => !q.schon && q.n.includes(i))), rolle = ROLLE[a.m - 1], los = geht(rolle), daumen = geht(DAUMEN), fehlt = !s.enden && a.l.slice(0, n).reduce((f, nr) => S[nr].enden ? !!S[nr].ab : f, false), straenge = [], lose = []; let bunt = 1;      // fehlt: das alte Seil ist draussen, das neue noch nicht drin
     D.seile.forEach((q, i) => {
       const seil = a.s?.includes(i), f = seil ? FARBEN[0] : q.m === a.m && !ganzerWeg ? FARBEN[bunt++] : null;
-      if (daumen && q.g === 'Daumen') { if (q.s) lose.push([i, 'daumen', DAUMEN, f]); else lose.push([i, 'daumen', DAUMEN, null, 1]); if (q.s) straenge.push([i, 'r', null]); return; }
-      straenge.push([i, 'r', null]); if (!q.s) return; if (los && q.m === a.m) lose.push([i, 'rolle', rolle, f]); else straenge.push([i, 's', f, !ganzerWeg]);
+      if (daumen && q.g === 'Daumen' && !q.s) { lose.push([i, 'daumen', DAUMEN, null, 1]); return; }
+      straenge.push([i, 'r', null]); if (!q.s || seil && fehlt) return; if (daumen && q.g === 'Daumen') lose.push([i, 'daumen', DAUMEN, f]); else if (los && q.m === a.m) lose.push([i, 'rolle', rolle, f]); else straenge.push([i, 's', f, !ganzerWeg]);
     });
     const neue = new Set(z.flatMap(q => q.n)); buehne.zeige({ z, ab: s.ab, wo, werk: s.werk, lose, faden: s.enden && a.s }, [...v.da].filter(i => !neue.has(i)), straenge);
     if (s.kabel !== undefined) buehne.zeigeKabel([s.kabel], s.kabel); buehne.dazu = anders ? [s.kabel] : null; buehne.auch = ganzerWeg || anders ? null : s.marken?.map(m => vek(m[1]));
@@ -69,7 +69,7 @@ export function reparaturHilfe({ D, buehne, T, $, neu, merk, css, zwei, FARBEN, 
     if (motor) {
       $('rname').textContent = `Motor ${zwei(motor)}: ${D.motoren[motor - 1].n}`; const w = wer(motor), W1 = w[0].toUpperCase() + w.slice(1);
       $('rjobs').replaceChildren(...A.filter(x => x.m === motor).map(x => {
-        const k = neu('button'), farbe = neu('span', 'farbe'); farbe.style.background = x.art === 'motor' ? css(FARBEN[0]) : x.art === 'seil' ? x.s.length > 1 ? `linear-gradient(90deg,${css(FARBEN[1])} 50%,${css(FARBEN[2])} 50%)` : css(FARBEN[1 + seile.indexOf(x.s[0])]) : 'none';
+        const k = neu('button'), farbe = neu('span', 'farbe'); farbe.style.background = x.art === 'motor' ? css(FARBEN[0]) : x.art === 'seil' ? css(FARBEN[1 + seile.indexOf(x.s[0])]) : 'none';
         k.append(farbe, neu('b', '', x.art === 'motor' ? 'Motor tauschen' : x.art === 'seil' ? `Seil ersetzen: ${seilName(x)}` : 'Seile nachspannen'), neu('span', 'leise', x.art === 'motor' ? 'Er brummt, zuckt oder bewegt sich nicht.' : x.art === 'seil' ? `Der Motor dreht sich, aber ${w} folgt nicht.` : `${W1} wackelt.`)); k.onclick = () => start(x.id); const l = neu('li'); l.append(k); return l;
       }));
     }

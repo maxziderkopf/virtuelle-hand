@@ -36,7 +36,7 @@ def K(name, info): KAPITEL.append(dict(name=name, info=info))
 def schritt(titel, *text, tipp='', **e):
     SCHRITTE.append(dict(kap=len(KAPITEL) - 1, titel=titel, text=list(text), tipp=tipp, zuege=[], **e))
 def z(bg, ids, art='teil', **e):
-    """Zug: ids in die Baugruppe bg. art teil | mutter | schraube. Extras: zusammen, d (Richtungen), ohne, frei, werkzeug, weg_liste, versatz ..."""
+    """Zug: ids in die Baugruppe bg. art teil | mutter | schraube. Extras: zusammen, d (Richtungen), ohne, frei, werkzeug, weg_liste, versatz, daumen (so viel Grad geschwenkt) ..."""
     ids = [ids] if isinstance(ids, str) else list(ids); da = DA.setdefault(bg, [])
     SCHRITTE[-1]['zuege'].append(dict(bg=bg, ids=ids, art=art, da=list(da), **e))
     da += [k for k in ids if k not in da]
@@ -191,23 +191,27 @@ z('arm', S('Deckel', kurz8), 'schraube')
 # ------------------------------------------------------------------ 9 Daumen
 K('Daumen', 'Er kann schwenken, rollen, zur Seite, beugen: 5 Bewegungen.')
 dm, ds = [sorted(f('Daumen Gelenke'), key=lambda k: -mitte(k)[2]) for f in (M, S)]
+KURZ, ZEHN = [i for i, q in enumerate(SEILE) if q['motor'] is None], [i for i in seil('D') if SEILE[i]['motor']]
 schritt('Spitze und Grundglied', 'Mutter in das Grundglied, Endglied einsetzen, Schraube eindrehen.')
 z('d1', 'Daumen Grundglied'); z('d1', [dm[0]], 'mutter'); z('d1', 'Daumen Endglied'); z('d1', [ds[0]], 'schraube')
-schritt('Träger und Mittelhand', 'Mutter in den Träger, das Grundglied einsetzen, Schraube eindrehen.', 'Dann die Stoppmutter in die Mittelhand, den Träger einsetzen, Schraube eindrehen.')
+schritt('Träger und Mittelhand', 'Mutter in den Träger, das Grundglied einsetzen, Schraube eindrehen.', 'Lege die Stoppmutter in die Mittelhand und stecke die 4 kurzen Schläuche vorn in ihre Löcher.', 'Setze den Träger ein. Jeder Schlauch kommt dabei in das Loch genau gegenüber. Dann die Schraube eindrehen.',
+        tipp='Führe die Schläuche mit einer Pinzette. Sie sind später der Weg für 4 Seile.', seile=KURZ, schlauch=1, blick=(0.8, 0.5, -0.3))
 z('d2', 'Daumen Träger'); z('d2', [dm[1]], 'mutter'); fuege('d2', 'd1'); z('d2', [ds[1]], 'schraube')
 z('d3', 'Daumen Mittelhand'); z('d3', M('Daumen seitlich'), 'mutter'); fuege('d3', 'd2'); z('d3', S('Daumen seitlich'), 'schraube')
-schritt('Daumen-Fuß', 'Lege die Mutter in das Schwenkteil.', 'Lege das Schwenk-Seil in seine Rille und durch die Klemme im Flansch.', 'Schiebe die 2 Kappen von beiden Seiten darüber und setze die Fuß-Platte dahinter.', tipp='Das Schwenk-Seil ist ein einziges langes Seil. Beide Enden gehen zu Motor 17.', seile=[i for i in seil('D') if 'schwenken' in SEILE[i]['name']], seil=1, nurkurz=1)
-z('fuss', 'Daumen Schwenkteil'); z('fuss', M('Schwenkteil'), 'mutter'); z('fuss', ['Daumen Kappe vorn', 'Daumen Kappe hinten']); z('fuss', 'Daumen Fuß-Platte')
-schritt('Fuß an die Hand', 'Schiebe zuerst die beiden Schwenk-Seile in ihre 2 Schläuche. Stecke dann alle 10 Schläuche in die Rückseite der Fuß-Platte.', 'Drücke den Fuß an die Hand, die Schläuche rutschen dabei zurück. Drehe 4 Schrauben ein.')
-fuege('arm', 'fuss'); z('arm', S('Daumen-Fuß an Handfläche'), 'schraube')
-schritt('Daumen einsetzen', 'Stecke die 4 kurzen Schläuche in das Schwenkteil.', 'Schiebe den Zapfen der Mittelhand hinein und drehe die Quer-Schraube ein.', tipp='Der Daumen soll sich leicht rollen lassen. Prüfe das, bevor die Seile kommen.', seile=[i for i, s in enumerate(SEILE) if s['motor'] is None], schlauch=1)
-fuege('arm', 'd3'); z('arm', S('Schwenkteil'), 'schraube')
+schritt('Daumen einsetzen', 'Lege die Mutter in das Schwenkteil, das ist der Daumenballen.', 'Schiebe den Zapfen der Mittelhand hinein und drehe die Quer-Schraube ein.', tipp='Der Daumen soll sich leicht rollen lassen. Prüfe das, bevor die Seile kommen.')
+z('daumen', 'Daumen Schwenkteil'); z('daumen', M('Schwenkteil'), 'mutter'); fuege('daumen', 'd3'); z('daumen', S('Schwenkteil'), 'schraube')
+schritt('Seile: Daumen', 'Presse an jedes der 10 Seile eine Hülse.', 'Schiebe 8 Seile in den Daumen, bis die Hülse am Absatz anliegt. Sie finden ihren Weg allein und kommen unten in der Mitte vom Schwenkteil heraus.', 'Die 2 Schwenk-Seile steckst du unten außen in das Schwenkteil. Sie kommen in der Rille am Rand heraus.',
+        tipp='Halte den Daumen gestreckt und gerade. Hakt ein Seil: 1 cm zurück, etwas drehen, noch einmal schieben. Klebe an jedes Ende ein Stück Klebeband mit der Motor-Nummer.', seile=ZEHN, seil=1, bg='daumen')
+schritt('Daumen-Fuß', 'Schiebe das Ende von jedem Schwenk-Seil durch das Loch in seiner Kappe. Setze die 2 Kappen dann von beiden Seiten auf.', 'Fädle alle 10 Seile durch ihre Löcher in der Fuß-Platte und schiebe die Platte bis an die Kappen.', tipp='Die Farben im Bild zeigen dir, welches Seil durch welches Loch geht.', seile=ZEHN, blick=(-0.1, 0.22, -0.97))
+z('daumen', ['Daumen Kappe vorn', 'Daumen Kappe hinten']); z('daumen', 'Daumen Fuß-Platte', d=[(-1, 0, 0)])
+schritt('Daumen an die Hand', 'Schiebe jedes Seil in den Schlauch genau gegenüber. Vergleiche dabei die Motor-Nummern.', 'Stecke die 10 Schläuche hinten in die Fuß-Platte und drücke den Fuß an die Hand. Die Schläuche rutschen dabei zurück.', 'Schwenke den Daumen zur Handfläche, dann kommst du an alle 4 Schrauben. Drehe sie ein.',
+        tipp='Schiebe zuerst alle 10 Seile ein kleines Stück hinein. Dann komm mit dem Daumen langsam näher.', seile=ZEHN)
+fuege('arm', 'daumen'); z('arm', S('Daumen-Fuß an Handfläche'), 'schraube', daumen=15)
 
 # ------------------------------------------------------------------ 10 Seile
 K('Seile einfädeln', 'Presse an jedes Seil zuerst am Tisch eine Hülse. Dann schiebst du es vom Finger zum Motor.')
 for g, t in LANG.items():
     schritt('Seile: ' + t, 'Schiebe jedes Seil vorn in sein Loch, bis die Hülse am Absatz anliegt.', 'Klebe am anderen Ende ein Stück Klebeband mit der Motor-Nummer an.', tipp='Trage eine Schutzbrille. Abgeschnittene Drähte sind spitz und federn.', seile=seil(g), seil=1, bg='arm')
-schritt('Seile: Daumen', 'Fädle die 8 Seile durch Daumen, kurze Schläuche und Fuß bis zur Achse.', 'Die 2 Schwenk-Seile sind schon drin.', tipp='Halte den Daumen dabei gestreckt.', seile=[i for i in seil('D') if 'kurz' not in SEILE[i]['name'] and 'schwenken' not in SEILE[i]['name']], seil=1, bg='arm')
 schritt('Seil „wölben zu“', 'Schiebe das Seil von oben schräg durch das Loch im großen Hand-Deckel.', seile=[i for i in seil('W') if 'zu' in SEILE[i]['name']], seil=1, bg='arm')
 
 # ------------------------------------------------------------------ 11 Motoren an den Arm

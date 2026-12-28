@@ -1,4 +1,4 @@
-"""Reparatur-Hilfe: Motor tauschen (24), Seil ersetzen (43), Seile nachspannen (22). Alles beginnt und endet an der fertigen Hand (F.DA['arm']).
+"""Reparatur-Hilfe: Motor tauschen (24), Seil ersetzen (44), Seile nachspannen (22). Alles beginnt und endet an der fertigen Hand (F.DA['arm']).
 Ein Schritt ist wie in folge.py eine Liste von Zuegen in Einbau-Reihenfolge. ab=1: der Schritt baut ab, die Seite spielt ihn rueckwaerts.
 daten.py macht daraus D.rep fuer web/reparatur.js.   Aufruf: python reparatur.py    rechnet nach: Weg frei, Werkzeug passt, am Ende ist alles wieder dran"""
 import json, sys, time
@@ -6,6 +6,7 @@ import numpy as np
 import os
 import folge as F
 import kabel as KA
+import pruefen as PR
 I, S, M, MODS, SEILE = F.I, F.S, F.M, F.MODS, F.SEILE
 _f = os.path.join(F.HIER if hasattr(F, 'HIER') else os.path.dirname(os.path.abspath(__file__)), 'reparatur_blicke.json'); BLICKE = json.load(open(_f)) if os.path.exists(_f) else {}
 ALLE = F.DA['arm']; UNTEN = F.SEITE['unten']; AUFTRAEGE = []
@@ -186,18 +187,22 @@ def rille(r):
     assert len(h) and np.ptp(h) < .1, (r, h); return int(h.mean() > 36.0)
 
 
-def seil_marken(r, i):
+RILLE = ('die hintere Rille, nah am Motor', 'die vordere Rille, außen')
+def seil_marken(r, i, v=0):
+    """v = so weit ist der Daumen gerade von seinem Platz weg"""
     h, d = SEILE[r]['huelse']; g = SEILE[r]['gruppe']; ort = lambda p: [round(float(x), 1) for x in p]      # noqa: E731
     motor = (ort(SEILE[r]['seil'][rolle_punkte(r)[2]]), BLICKE.get('rohr%02d' % r) or blick(i)) if i in UNTEN else (ort(welt(i, (0, 0, 42))), blick(i))      # unten haengt die Rolle draussen: dort zeigt die Marke auf den Schlauch
-    return [['Am Finger' if g in F.LANG else 'Am Daumen' if g == 'D' else 'An der Hand', ort(h), BLICKE.get('ende%02d' % r) or np.asarray(d) + (0, -.3, .1)], ['Motor %02d' % i, *motor]]
+    return [['Am Finger' if g in F.LANG else 'Am Daumen' if g == 'D' else 'An der Hand', ort(np.asarray(h) + v), BLICKE.get('ende%02d' % r) or np.asarray(d) + (0, -.3, .1)], ['Motor %02d' % i, *motor]]
 
 
+def laenge(r): return int(np.ceil((SEILE[r]['ls'] + 100) / 10) * 10)
+RAUS = 'Schiebe das alte Seil vom Motor aus nach vorn, bis seine Hülse herauskommt. Ziehe es dort heraus.', 'Ist es gerissen, hole das Stück mit der Hülse mit einer spitzen Pinzette. Den Rest ziehst du am Motor heraus.'
 def seil_ersetzen(r):
     s = SEILE[r]; i = s['motor']; A = Auftrag('s%02d' % r, 'seil', i, r); weg = ab(AB_SEIL, i); u = i in UNTEN; frei, t1, x1, t2, x2, dazu = vorn_frei(r)
-    p = next(k for k, q in enumerate(SEILE) if q['motor'] == i and k != r); ri = 'die vordere Rille, außen' if rille(r) else 'die hintere Rille, nah am Motor'; lang = int(np.ceil((s['ls'] + 100) / 10) * 10); marke = round(s['ls'] - 5.6)              # der Weg endet 5,6 mm hinter der Klemm-Schraube
+    p = next(k for k, q in enumerate(SEILE) if q['motor'] == i and k != r); ri = RILLE[rille(r)]; marke = round(s['ls'] - 5.6)              # der Weg endet 5,6 mm hinter der Klemm-Schraube
     a_aus(A, i, 'Motor und %s stehen jetzt beide gerade. Nur so passt das neue Seil am Ende.' % {'der Daumen': 'Daumen', 'die Hand': 'Hand'}.get(wer(i)[0], 'Finger'))
     A('Neues Seil vorbereiten', 'Lege bereit: %s.' % reihe(['Hülsen-Zange', 'Seitenschneider', 'spitze Pinzette', 'Inbus 2 und 2,5 mm'] + ['kleinen Kreuz-Schraubendreher (Klinge höchstens 3 mm dick)'] * u + ['Klebeband'] + [dazu] * bool(dazu)),
-      'Schneide am Tisch ein Seil auf %d mm ab und presse auf ein Ende eine Hülse.' % lang, 'Markiere es %d mm hinter der Hülse. Diese Stelle kommt später unter die Klemm-Schraube.' % marke if u else '', tipp='Trage eine Schutzbrille. Gerissene Seile sind spitz und federn.', seil=r, glas=1, marken=seil_marken(r, i))
+      'Schneide am Tisch ein Seil auf %d mm ab und presse auf ein Ende eine Hülse.' % laenge(r), 'Markiere es %d mm hinter der Hülse. Diese Stelle kommt später unter die Klemm-Schraube.' % marke if u else '', tipp='Trage eine Schutzbrille. Gerissene Seile sind spitz und federn.', seil=r, glas=1, marken=seil_marken(r, i))
     a_schalen(A, weg)
     if frei: A(t1, *x1, zuege=frei, ab=1, vorn=1)
     a_locker(A, i)
@@ -206,7 +211,7 @@ def seil_ersetzen(r):
         A('Rolle herausnehmen', 'Drehe die kleine Schraube in der Mitte der Rolle heraus.', 'Ziehe die Rolle 4 mm vom Motor ab und dann nach außen heraus. Die Seile wickeln sich dabei ab.', tipp='Innen sitzt der Nachbar-Motor vor der Klemm-Schraube. Draußen kommst du gut heran.', zuege=z_rolle_aussen(i), ab=1, wz=['kreuz'], blick=blick(i))
         A('Klemme lösen', heil, 'Drehe die Klemm-Schraube 2 Umdrehungen auf, nicht ganz heraus. Sie hält beide Seile.', zuege=[hell(klemme(i))], werk=dict(k=klemme(i), art='inbus', mm=2, r=-1), blick=blick(i))
     else: A('Klemme lösen', heil, 'Drehe die Klemm-Schraube 2 Umdrehungen auf, nicht ganz heraus. Sie hält beide Seile.', zuege=[hell(klemme(i))], werk=dict(k=klemme(i), art='inbus', mm=2, r=-1), blick=blick(i))
-    A('Altes Seil herausziehen', 'Schiebe das alte Seil vom Motor aus nach vorn, bis seine Hülse herauskommt. Ziehe es dort heraus.' + (' Biege die weißen Schläuche davor zur Seite.' if r in (0, 1) else ''), 'Ist es gerissen, hole das Stück mit der Hülse mit einer spitzen Pinzette. Den Rest ziehst du am Motor heraus.', seil=r, ab=1, glas=1, marken=seil_marken(r, i), enden=1)
+    A('Altes Seil herausziehen', RAUS[0] + (' Biege die weißen Schläuche davor zur Seite.' if r in (0, 1) else ''), RAUS[1], seil=r, ab=1, glas=1, marken=seil_marken(r, i), enden=1)
     A('Neues Seil einfädeln', 'Schiebe das neue Seil dort hinein, wo das alte herauskam, bis die Hülse am Absatz anliegt.', 'Es kommt am Motor aus seinem Schlauch heraus.', tipp='Halte dabei %s gerade. Geht es schwer, drehe das Seil zwischen den Fingern.' % ('das Handgelenk' if s['gruppe'] in ('HG', 'W') else wer(i)[1] + ' und das Handgelenk'), seil=r, glas=1, marken=seil_marken(r, i), enden=1)
     if u:
         A('Seil festklemmen', 'Lege das neue Seil unter die Klemm-Schraube. Deine Marke liegt genau unter ihr. Drehe sie fest.', 'Lass 3 cm stehen, schneide den Rest ab und klebe das Ende außen auf die Rolle.', tipp='Das neue Seil gehört in %s.' % ri, zuege=[hell(klemme(i))], werk=dict(k=klemme(i), art='inbus', mm=2, r=1), blick=blick(i), seil=r)
@@ -218,28 +223,35 @@ def seil_ersetzen(r):
     a_schalen_dran(A, weg)
 
 
-# Das Schwenk-Seil vom Daumen ist ein langes Seil: Es steckt in der Mitte im Daumen-Fuss fest, beide Enden gehen zu Motor 17
-SCHWENK = [k for k, s in enumerate(SEILE) if s['motor'] == 17]; DAUMEN_M = (8, 9, 16, 17, 20); WEIT = 24.0
-DAUMEN_DREHT = {k for k in ALLE if k.startswith('Daumen') and k not in ('Daumen Fuß-Platte', 'Daumen Kappe vorn', 'Daumen Kappe hinten')} | {k for n in ('Daumen Gelenke', 'Daumen seitlich', 'Schwenkteil') for k in S(n) + M(n)}
-def schwenk(grad):
-    """Drehung vom ganzen Daumen um seine Schwenk-Achse (plus = zur Handflaeche, erlaubt sind -20 ... +50 Grad)"""
-    L = np.asarray(I['Daumen Schwenkteil']['lage']); o, a = L[:3, 3], L[:3, 2]; w = np.radians(grad); K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]]); Q = np.eye(3) + np.sin(w) * K + (1 - np.cos(w)) * K @ K; return np.c_[Q, o - Q @ o]
-def schwenk_ersetzen():
-    A = Auftrag('s%02d' % SCHWENK[0], 'seil', 17, SCHWENK[0]); weg = list(SCHALEN); fuss = F.DA['fuss']; rest = [k for k in ALLE if k.startswith('Daumen') and k not in fuss] + [k for n in ('Daumen Gelenke', 'Daumen seitlich') for k in S(n) + M(n)] + S('Schwenkteil')
-    daumen = rest + fuss; sc = S('Daumen-Fuß an Handfläche'); lang = sum(int(np.ceil((SEILE[k]['ls'] + 100) / 10) * 10) for k in SCHWENK); ka = ['Daumen Kappe vorn', 'Daumen Kappe hinten']; von = (.7, .8, .45)
-    marken = [['Im Daumen-Fuß', [round(float(x), 1) for x in F.mitte('Daumen Schwenkteil')]], ['Motor 17', [round(float(x), 1) for x in welt(17, (0, 0, 42))]]]
-    ab_ = [zug(daumen, (1, 0, 0), WEIT, WEIT, haengt=1, name='Der ganze Daumen'), zug(sc, None, art='schraube', schwenk=15)]; auf = [zug(ka[:1], (0, 0, 1), 26, 26, haengt=1), zug(ka[1:], (0, 0, -1), 26, 26, haengt=1), zug('Daumen Fuß-Platte', (-1, 0, 0), WEIT - 3, WEIT - 3, haengt=1)]
-    a_aus(A, 17, 'Alle 5 Daumen-Motoren und der Daumen stehen jetzt gerade. Nur so passen die Seile am Ende.')
-    A('Neues Seil vorbereiten', 'Lege bereit: Seitenschneider, Inbus 2 und 2,5 mm und Klebeband.', 'Schneide ein Seil auf %d mm ab. Es bekommt keine Hülse.' % lang, tipp='Das ist die längste Reparatur: Der Daumen muss dafür ein Stück von der Hand weg. Ist das Seil nur zu locker, reicht „Seile nachspannen“.', seil=SCHWENK, glas=1, marken=marken)
+# Die 8 Seile durch die Mitte vom Daumen: Durch den Daumen findet ein neues Seil allein (nachgerechnet rund 9 von 10 Versuchen). Aber zwischen Daumen und
+# Fuss-Platte warten 8 Loecher dicht nebeneinander, blind trifft es dort nur in 0 ... 9 von 100 Versuchen sein eigenes. Darum geht der Daumen dafuer 2 cm
+# von der Hand weg: Die Platte bleibt dran, die anderen 9 Seile stecken noch in ihren Loechern, genau eins ist frei.
+DAUMEN_M = (8, 9, 16, 17, 20); WEIT = 24.0
+def daumen_ebene():
+    """Zwischen Fuss-Platte und Daumen: (Richtung vom Daumen weg von der Hand = Schwenk-Achse, Abstand der Ebene in dieser Richtung)"""
+    L = np.asarray(I['Daumen Schwenkteil']['lage'], float); return L[:3, 2], float(L[:3, 3] @ L[:3, 2]) + 6.08
+def platten_loch(r):
+    """Dort geht Seil r von der Fuss-Platte in den Daumen"""
+    a, c = daumen_ebene(); q = np.asarray(SEILE[r]['seil'], float); return q[np.flatnonzero((q[:, 2] > 478) & (q @ a > c))[0]]
+def daumen_seil_ersetzen(r):
+    s = SEILE[r]; i = s['motor']; A = Auftrag('s%02d' % r, 'seil', i, r); weg = list(SCHALEN); frei, t1, x1, t2, x2, dazu = vorn_frei(r); a, _ = daumen_ebene(); v = a * WEIT; von = (.7, .8, .45)
+    daumen = [k for k in ALLE if k.startswith('Daumen') and k != 'Daumen Fuß-Platte' and not (frei and 'Polster' in k)] + [k for n in ('Daumen Gelenke', 'Daumen seitlich', 'Schwenkteil') for k in S(n) + M(n)]
+    ab_ = [zug(daumen, a, WEIT, WEIT, haengt=1, name='Der ganze Daumen'), zug(S('Daumen-Fuß an Handfläche'), None, art='schraube', schwenk=15)]; fuenf = hell(*[spann(k) for k in DAUMEN_M], *[klemme(k) for k in DAUMEN_M])
+    a_aus(A, i, 'Alle 5 Daumen-Motoren und der Daumen stehen jetzt gerade. Nur so passen die Seile am Ende.')
+    A('Neues Seil vorbereiten', 'Lege bereit: %s.' % reihe(['Hülsen-Zange', 'Seitenschneider', 'spitze Pinzette', 'Inbus 2 und 2,5 mm', 'Klebeband'] + [dazu] * bool(dazu)), 'Schneide am Tisch ein Seil auf %d mm ab und presse auf ein Ende eine Hülse.' % laenge(r),
+      tipp='Das dauert etwas länger: Der Daumen muss dafür 2 cm von der Hand weg. Ist das Seil nur zu locker, reicht „Seile nachspannen“.', seil=r, glas=1, marken=seil_marken(r, i))
     a_schalen(A, weg)
-    A('5 Klemmen lösen', 'Drehe an Motor 08, 09, 16, 17 und 20 die Spann-Schraube nach rechts, bis die Seile locker sind.', 'Drehe an denselben 5 Motoren die Klemm-Schraube 2 Umdrehungen auf.', tipp='Jetzt können alle 10 Daumen-Seile rutschen. Dafür stehen an jedem Ende 3 cm über.', zuege=[hell(*[spann(k) for k in DAUMEN_M], *[klemme(k) for k in DAUMEN_M])], blick=(.75, -.9, .25))
-    A('Daumen abnehmen', 'Schwenke den Daumen zur Handfläche, dann kommst du an alle 4 Schrauben vom Daumen-Fuß. Drehe sie heraus.', 'Ziehe den ganzen Daumen langsam 2 cm von der Hand weg. Die Schläuche rutschen hinten aus dem Fuß, die Seile laufen mit.', zuege=ab_, ab=1, blick=von)
-    A('Fuß öffnen', 'Schiebe die Fuß-Platte zur Hand.', 'Ziehe die 2 Kappen nach vorn und hinten ab.', zuege=auf, ab=1, blick=von)
-    A('Schwenk-Seil tauschen', 'Ziehe das alte Seil heraus.', 'Lege die Mitte vom neuen Seil in die Klemme im Flansch und beide Hälften in die Rille.', 'Schiebe die Enden durch die 2 Löcher der Fuß-Platte in ihre Schläuche, bis sie an Motor 17 herauskommen.', zuege=[hell('Daumen Schwenkteil')], seil=SCHWENK, blick=von)
-    A('Fuß schließen', 'Schiebe die 2 Kappen darüber und die Fuß-Platte dahinter.', 'Ziehe an Motor 17 beide Enden leicht straff.', zuege=auf, blick=von)
-    A('Daumen anschrauben', 'Drücke den Fuß an die Hand. Ziehe dabei alle 10 Seile an den Motoren leicht straff, damit keins einklemmt.', 'Stecke die 10 Schläuche hinten in den Fuß und drehe die 4 Schrauben ein.', zuege=ab_, blick=von)
-    A('Seile festklemmen', 'Halte den Daumen wie im Bild. Ziehe an Motor 08, 09, 16, 17 und 20 beide Seile straff und drehe die Klemm-Schraube fest.', 'Drehe die 5 Spann-Schrauben nach links, bis alles straff ist.', 'Lass die Enden 3 cm stehen und klebe sie außen auf die Rollen.', zuege=[hell(*[spann(k) for k in DAUMEN_M], *[klemme(k) for k in DAUMEN_M])], blick=(.75, -.9, .25))
+    if frei: A(t1, *x1, zuege=frei, ab=1, vorn=1)
+    A('5 Klemmen lösen', 'Drehe an Motor 08, 09, 16, 17 und 20 die Spann-Schraube nach rechts, bis die Seile locker sind.', 'Drehe an denselben 5 Motoren die Klemm-Schraube 2 Umdrehungen auf.', tipp='Jetzt können alle 10 Daumen-Seile rutschen. Dafür stehen an jedem Ende 3 cm über.', zuege=[fuenf], blick=(.75, -.9, .25))
+    A('Altes Seil herausziehen', *RAUS, seil=r, ab=1, glas=1, marken=seil_marken(r, i), enden=1)
+    A('Daumen abnehmen', 'Schwenke den Daumen zur Handfläche, dann kommst du an alle 4 Schrauben vom Daumen-Fuß. Drehe sie heraus.', 'Halte die 2 Kappen am Daumen fest und ziehe ihn langsam 2 cm von der Hand weg. Die Platte dahinter bleibt an der Hand.',
+      tipp='Klebeband hält die 2 Kappen zusammen. Die anderen 9 Daumen-Seile laufen einfach mit.', zuege=ab_, ab=1, blick=von)
+    A('Neues Seil einfädeln', 'Schiebe das neue Seil dort hinein, wo das alte herauskam, bis es unten in der Mitte vom Daumen herauskommt.', 'In der Platte ist jetzt genau ein Loch frei. Stecke das Seil mit der Pinzette hinein und schiebe es weiter, bis es am Motor herauskommt und seine Hülse am Absatz anliegt.',
+      tipp='Halte den Daumen gestreckt. Hakt das Seil: 1 cm zurück, etwas drehen, noch einmal schieben.', seil=r, glas=1, enden=1, marken=[(m := seil_marken(r, i, v))[0], ['An der Platte', [round(float(x), 1) for x in platten_loch(r)], BLICKE.get('platte%02d' % r) or (.4, -.1, .9)], m[1]])
+    A('Daumen anschrauben', 'Drücke den Daumen mit den 2 Kappen wieder an die Hand. Ziehe dabei alle 10 Seile an den Motoren leicht straff, damit keins einklemmt.', 'Drehe die 4 Schrauben ein.', zuege=ab_, blick=von)
+    A('Seile festklemmen', 'Halte den Daumen gerade. Ziehe an Motor 08, 09, 16, 17 und 20 beide Seile straff und drehe die Klemm-Schraube fest.', 'Drehe die 5 Spann-Schrauben nach links, bis alles straff ist.', 'Schneide das neue Seil 3 cm hinter der Klemme ab. Klebe alle Enden außen auf die Rollen.', tipp='Das neue Seil gehört in %s.' % RILLE[rille(r)], zuege=[fuenf], blick=(.75, -.9, .25))
     A('Daumen testen', EIN, 'Schiebe in der App alle Regler vom Daumen langsam an beide Enden. ' + WIEDER_AUS, tipp='Bleibt er vor dem Ende stehen, ist ein Seil zu kurz geklemmt: diese Klemme noch einmal lösen.', zuege=[hell(*[k for k in daumen if 'lage' in I[k]], name='Der ganze Daumen')], app='regler', blick=von)
+    if frei: A(t2, *x2, zuege=frei, vorn=1)
     a_schalen_dran(A, weg)
 
 
@@ -293,17 +305,16 @@ def fuer_app(nr, fl, kabel_nr, blick_von):
             if b: q['b'] = b
             l.append(nummer(sl, q))
         d = dict(id=a['id'], art=a['art'], m=a['m'], l=l)
-        if a['seil'] is not None: r = a['seil']; d['s'] = SCHWENK if r in SCHWENK else [r]
+        if a['seil'] is not None: d['s'] = [a['seil']]
         aus.append(d)
     return dict(auftraege=aus, schritte=[json.loads(x) for x in sl], zuege=[json.loads(x) for x in zl], worte=[json.loads(x) for x in wl], mitte=[nr[k] for k in MITTE],
-                motor=[nr['SG90 #%d' % i if i <= 22 else 'SG90 Sockel #%d' % (i - 22)] for i in range(1, 25)], rolle=[nr[F.modul(i)['scheibe']] for i in range(1, 23)], daumen=nr['Daumen Schwenkteil'])
+                motor=[nr['SG90 #%d' % i if i <= 22 else 'SG90 Sockel #%d' % (i - 22)] for i in range(1, 25)], rolle=[nr[F.modul(i)['scheibe']] for i in range(1, 23)], daumen=[nr['Daumen Schwenkteil'], *fl(daumen_ebene()[0], 4), round(daumen_ebene()[1], 2)])
 
 
 for _i in range(1, 23): motor_tauschen(_i)
 for _i in (23, 24): sockel_tauschen(_i)
 for _r, _s in enumerate(SEILE):
-    if _s['motor'] and _r not in SCHWENK: seil_ersetzen(_r)
-schwenk_ersetzen()
+    if _s['motor']: (daumen_seil_ersetzen if _s['gruppe'] == 'D' and _s['motor'] != 17 else seil_ersetzen)(_r)
 for _i in range(1, 23): nachspannen(_i)
 
 
@@ -394,7 +405,7 @@ def probe(a):
             if gut is not None: break
         return [(titel, k, gut is not None, 'Klinge %.0f mm, %s Grad schräg' % (2 * r, gut), W.schnitt(P.stab(p + o * .1, o, 70, r))[1][:3] if gut is None else '')]
     if z.get('art') == 'schraube':
-        if 'schwenk' in z: Q = schwenk(z['schwenk']); fest = [(k, m.transform(Q)) if k in DAUMEN_DREHT else (k, m) for k, m in fest]
+        if 'schwenk' in z: dreht, Q = PR.daumen_schwenk(I, z['schwenk']); fest = [(k, m.transform(Q)) if k in dreht else (k, m) for k, m in fest]
         for k in ids:
             x = I[k]; rest = P.Welt(fest); a_ = x['a']; kopf = x['p'] - x['p'] @ a_ * a_ + a_ * x['h'][0]; f = P.frei_weg(x['m'], rest, -a_, x['h'][1] - x['h'][0] + 4, 1.0); w = P.werkzeug(kopf, -a_, rest, 1.75 if 'M4' in x['satz'] else 1.2 if 'Senkkopf' in x['satz'] else 1.5)
             out.append((titel, k, f[0] and w[0] in ('gerade', 'kugel', 'winkel'), '%s %s' % w[:2], f[2][:2] if not f[0] else w[2][:2] if w[0] != 'gerade' else ''))
@@ -432,7 +443,10 @@ def blick_aufgaben():
     BLICKE.clear(); out = []
     for a in AUFTRAEGE:
         L = []; durchspielen(a, L); bei = lambda titel: L[next(n for n, s in enumerate(a['schritte']) if s['titel'] == titel)]      # noqa: E731
-        if a['art'] == 'seil' and a['seil'] not in SCHWENK: r = a['seil']; h, d = SEILE[r]['huelse']; d = np.asarray(d, float); out.append(('ende%02d' % r, *bei('Neues Seil einfädeln'), [np.asarray(h) + d * x for x in (0, 1, 2, 3, 4, 6, 8, 11, 15, 20)], d + (0, -.3, .1), d))
+        if a['art'] == 'seil':
+            r = a['seil']; h, d = SEILE[r]['huelse']; d = np.asarray(d, float); da, wo = bei('Neues Seil einfädeln'); v = wo.get('Daumen Schwenkteil') if SEILE[r]['gruppe'] == 'D' else None; h = np.asarray(h) + (0 if v is None else v)
+            out.append(('ende%02d' % r, da, wo, [h + d * x for x in (0, 1, 2, 3, 4, 6, 8, 11, 15, 20)], d + (0, -.3, .1), d))
+            if v is not None: out.append(('platte%02d' % r, da, wo, [platten_loch(r) + v * x for x in (0, .05, .1, .2, .35)], (.4, -.1, .9), v / WEIT))
         if a['art'] == 'seil' and a['m'] in UNTEN: q = np.asarray(SEILE[r]['seil'], float); e = rolle_punkte(r)[2]; z = np.asarray(nach_welt(a['m'], (0, .7, .7))); out.append(('rohr%02d' % r, *bei('Neues Seil einfädeln'), [q[e] + (q[e - 1] - q[e]) * x for x in (0, .5, 1)] + [q[e] + z * x for x in (3, 7, 12)], blick(a['m']), achse(a['m'], 'z')))
         if a['art'] == 'motor' and a['m'] <= 22:
             i = a['m']; da, wo = bei('Rolle abziehen'); k = spann(i); kopf = I[k]['p'] - I[k]['p'] @ I[k]['a'] * I[k]['a'] + I[k]['a'] * I[k]['h'][0]

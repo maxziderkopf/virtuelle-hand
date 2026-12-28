@@ -95,7 +95,7 @@ Die Schrift kommt von Google Fonts. Für die Sprache nutzt der Browser seinen ei
 | `web/hand_daten.json`, `web/hand_netze.bin` | Form und Maße, erzeugt von `bau_daten.py` aus der Konstruktion (die liegt nicht in diesem Repository) |
 | `web/bauen.html`, `web/bauen.js` | Bauanleitung in 3D |
 | `web/kabel.js` | Kabelplan in 3D: 51 Einträge (Strom, Daten, Motoren), jedes Kabel von wo nach wo. Öffnen: Bauen → Übersicht → Kabelplan, oder `web/bauen.html?kabel=m05` |
-| `web/reparatur.js` | Reparatur-Hilfe in 3D: 24 Motoren, 43 Seile, 22-mal Nachspannen. Öffnen: Motoren → Motor antippen → „reparieren“, oder `web/bauen.html?reparatur=15` |
+| `web/reparatur.js` | Reparatur-Hilfe in 3D: 24 Motoren, 44 Seile, 22-mal Nachspannen. Öffnen: Motoren → Motor antippen → „reparieren“, oder `web/bauen.html?reparatur=15` |
 | `web/bau_daten.json`, `web/bau_netze.bin` | Schritte, Teile und Schrauben dafür (vereinfachte Formen, keine Druckdateien), erzeugt in `zusammenbau/` |
 | `web/mp/` | Hand-Erkennung MediaPipe |
 | `web/funk.js` | Verbindung zum ESP32 |

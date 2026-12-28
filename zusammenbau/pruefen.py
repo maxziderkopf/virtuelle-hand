@@ -7,6 +7,12 @@ from teile import ROH
 ACHSEN = [np.array(a, float) for a in ((0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0))]
 
 
+def daumen_schwenk(I, grad):
+    """Der ganze Daumen, um seine Schwenk-Achse gedreht (plus = zur Handflaeche, erlaubt sind -20 ... +50 Grad) -> (Teile, die sich drehen, Matrix)"""
+    dreht = {k for k in I if k.startswith('Daumen') and k not in ('Daumen Fuß-Platte', 'Daumen Kappe vorn', 'Daumen Kappe hinten')} | {k for k, x in I.items() if any('(%s)' % n in x.get('satz', '') for n in ('Daumen Gelenke', 'Daumen seitlich', 'Schwenkteil'))}
+    L = np.asarray(I['Daumen Schwenkteil']['lage']); o, a = L[:3, 3], L[:3, 2]; w = np.radians(grad); K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]]); Q = np.eye(3) + np.sin(w) * K + (1 - np.cos(w)) * K @ K; return dreht, np.c_[Q, o - Q @ o]
+
+
 def zug(nr):
     import folge as F, pruefer as P
     y = ZUEGE()[nr]; I = F.I; out = []
@@ -14,6 +20,7 @@ def zug(nr):
     da = [k for k in y['da'] if k not in ohne and not (y.get('schon') and k in y['ids'])]
     lage = lambda k: I[k]['m'].translate(tuple(vz[k])) if k in vz else I[k]['m']                      # noqa: E731
     fest = [(k, lage(k)) for k in da]
+    if y.get('daumen'): dreht, Q = daumen_schwenk(I, y['daumen']); fest = [(k, m.transform(Q)) if k in dreht else (k, m) for k, m in fest]
     if not da or y.get('weich'): return [dict(ids=y['ids'], ok=True, d=None, v=0, v0=0, art='frei')]
     welt = P.Welt(fest)
     for gr in ([y['ids']] if y.get('zusammen') else [[k] for k in y['ids']]):

@@ -84,8 +84,9 @@ for s in F.SEILE:
     d = dict(g=F.LANG.get(s['gruppe'], {'D': 'Daumen', 'W': 'Handfläche', 'HG': 'Handgelenk'}.get(s['gruppe'])), n=s['name'], lr=round(s['lr']))
     r = duenn(s['rohr']).astype(np.float32); d['r'] = [ablegen(r), len(r)]
     if s['motor']:
-        c, k, j = RE.rolle_punkte(len(seile)); w = np.asarray(s['seil'], float); st = [duenn(w[a:b + 1]) for a, b in ((0, c), (c, k), (k, j), (j, len(w) - 1))]      # feste Punkte: Loch, Ende auf der Rolle, Schlauch-Ende
-        q = np.vstack([st[0]] + [x[1:] for x in st[1:]]).astype(np.float32); d['o'] = [int(x) for x in np.cumsum([len(x) - 1 for x in st[:3]])]; d.update(m=s['motor'], ls=int(math.ceil((s['ls'] + 100) / 10) * 10), s=[ablegen(q), len(q)], b=paar.setdefault(s['motor'], 0)); paar[s['motor']] += 1
+        c, k, j = RE.rolle_punkte(len(seile)); w = np.asarray(s['seil'], float); vorn = max((np.asarray(s['rohr'][e], float) for e in (0, -1)), key=lambda e: np.linalg.norm(e - w[0])); t = int(np.linalg.norm(w - vorn, axis=1).argmin())
+        st = [duenn(w[a:b + 1]) for a, b in ((0, c), (c, k), (k, j), (j, t), (t, len(w) - 1))]                     # feste Punkte: Loch, Ende auf der Rolle, Schlauch-Ende am Motor und an der Hand
+        q = np.vstack([st[0]] + [x[1:] for x in st[1:]]).astype(np.float32); d['o'] = [int(x) for x in np.cumsum([len(x) - 1 for x in st[:4]])]; d.update(m=s['motor'], ls=int(math.ceil((s['ls'] + 100) / 10) * 10), s=[ablegen(q), len(q)], b=paar.setdefault(s['motor'], 0)); paar[s['motor']] += 1
         if 'huelse' in s: d['h'] = fl(s['huelse'][0], 2) + fl(s['huelse'][1], 4)
     seile.append(d)
 
@@ -133,7 +134,7 @@ def einer(s):
 
 
 GRUPPE = dict(rohr='Vorderrohr mit Muttern', dreh='Drehplatte mit Muttern', haube='Haube, vorbereitet', hand='Die offene Hand', deck_Haupt='Großer Hand-Deckel (Haupt)', deck_Klappe='Kleiner Hand-Deckel (Klappe)', d1='Daumen-Spitze',
-              d2='Daumen vorn', d3='Der Daumen', fuss='Daumen-Fuß', boden='Bodenplatte mit Elektronik')
+              d2='Daumen vorn', d3='Der Daumen', daumen='Der ganze Daumen', boden='Bodenplatte mit Elektronik')
 def alt_name(q):
     if q in GRUPPE: return GRUPPE[q]
     if q.startswith('mod'): return 'Motor-Modul %02d vom Tisch' % int(q[3:])
@@ -146,7 +147,7 @@ STAND, schritte = {}, []
 for j, s in enumerate(F.SCHRITTE):
     q = dict(k=s['kap'], titel=s['titel'], text=s['text'])
     if s['tipp']: q['tipp'] = s['tipp']
-    for k in ('motor', 'schlauch', 'seil', 'ohne_kurz', 'nurkurz', 'app'):
+    for k in ('motor', 'schlauch', 'seil', 'ohne_kurz', 'app'):
         if s.get(k): q[k] = s[k]
     if 'seile' in s: q['seile'] = [i for i in s['seile'] if not (s.get('ohne_kurz') and F.SEILE[i]['motor'] is None)]
     if s.get('varianten'): q['varianten'] = [dict(nr=v['nr'], **einer(v)) for v in s['varianten']]

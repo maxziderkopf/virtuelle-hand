@@ -198,7 +198,7 @@ def seil_marken(r, i, v=0):
 def laenge(r): return int(np.ceil((SEILE[r]['ls'] + 100) / 10) * 10)
 RAUS = 'Schiebe das alte Seil vom Motor aus nach vorn, bis seine Hülse herauskommt. Ziehe es dort heraus.', 'Ist es gerissen, hole das Stück mit der Hülse mit einer spitzen Pinzette. Den Rest ziehst du am Motor heraus.'
 def am_gelenk(r):
-    """An den Gelenken liegt das Seil in einer schmalen, offenen Rille. Blind trifft die Spitze das naechste Loch fast nie (nachgerechnet), von aussen mit der Pinzette etwa jedes zweite Mal.
+    """An den Gelenken liegt das Seil in einer schmalen, offenen Rille. Blind trifft die Spitze das naechste Loch fast nie (nachgerechnet), von aussen mit der Pinzette in etwa 6 von 10 Versuchen.
     Allein findet es nur an Stellen ohne Gelenk: rollen und schwenken am Daumen, woelben, Handgelenk seitlich"""
     n, g = SEILE[r]['name'], SEILE[r]['gruppe']
     if g == 'W' or n.startswith(('rollen', 'schwenken')) or g == 'HG' and 'beugen' not in n: return ''

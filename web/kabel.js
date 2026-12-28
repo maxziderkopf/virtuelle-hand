@@ -4,22 +4,12 @@ const SORTEN = { s: ['strom', 'Strom', 'Rot ist Plus, Schwarz ist Masse. Nimm di
   m: ['motoren', 'Motoren', 'Jedes Motor-Kabel bekommt eine Verlängerung mit 30 cm, sonst lässt sich der Boden nicht aufklappen. Braun ist Masse und zeigt zum Rand der Platine.'] };
 const SEITE = { links: [-1, .35, -.6], rechts: [1, .35, -.6], oben: [.45, .35, 1], unten: [.6, .3, -1] }, OBEN = [.12, 1.15, .75], NAH = [.1, 1.1, .8];
 
-export function kabelplan({ D, buehne, T, $, neu, merk, css, zwei, zuSchritt }) {
+export function kabelplan({ D, buehne, T, $, neu, merk, css, zwei, zuSchritt, zuText }) {
   const K = D.kabel, fertig = new Set(merk.lies('kabel', [])); let nr = 0, nah = null;
-  const gruppe = g => K.map((k, i) => i).filter(i => K[i].g === g), schilder = [0, 1].map(() => { const e = neu('span', 'schild'); e.hidden = true; $('buehne').append(e); return e; });
+  const gruppe = g => K.map((k, i) => i).filter(i => K[i].g === g);
   const punkte = k => k.p.flatMap(l => buehne.punkte(l)), ende = (k, j) => { const a = k.p.map(l => buehne.punkte(l).at(j ? -1 : 0)); return a.reduce((s, p) => s.add(p), new T.Vector3()).divideScalar(a.length); };
   const farbe = k => { const p = neu('span', 'farbe'); p.style.background = k.f.length > 1 ? `linear-gradient(90deg,${css(k.f[0])} 50%,${css(k.f[1])} 50%)` : css(k.f[0]); return p; };
 
-  /** Schilder an beide Enden haengen und aus dem Weg schieben, wenn sie sich treffen */
-  function beschrifte(k) {
-    const ort = [ende(k, 0), ende(k, 1)]; schilder.forEach((e, j) => { e.textContent = k.e[j]; e.hidden = false; });
-    buehne.marken = [() => {
-      const w = $('bild').clientWidth, h = $('bild').clientHeight, q = ort.map(p => buehne.aufSchirm(p)), hoch = q[0][1] <= q[1][1] ? 0 : 1, lage = [], kopf = $('kopf'), kx = kopf.offsetLeft + kopf.offsetWidth, ky = kopf.offsetTop + kopf.offsetHeight + 4, kn = $('knoepfe'), nx = kn.offsetLeft, ny = kn.offsetTop + kn.offsetHeight + 4, oben = (l, b) => Math.max(4, l < kx ? ky : 4, l + b > nx ? ny : 4);
-      schilder.forEach((e, j) => { const b = e.offsetWidth, [x, y, z] = q[j], drin = z < 1 && x > -20 && x < w + 20 && y > -20 && y < h + 20; e.style.visibility = drin && (nah === null || nah === j) ? '' : 'hidden'; const l = Math.min(w - b - 6, Math.max(6, x - b / 2)); lage[j] = [l, Math.min(h - 34, Math.max(oben(l, b), y + (j === hoch ? -42 : 14)))]; if (j === hoch && lage[j][1] > y - 34) { lage[j][0] = Math.min(w - b - 6, Math.max(6, x + 24)); lage[j][1] = Math.max(oben(lage[j][0], b), lage[j][1]); } });
-      const [o, u] = hoch ? [1, 0] : [0, 1], breit = j => schilder[j].offsetWidth; if (lage[o][0] < lage[u][0] + breit(u) + 4 && lage[u][0] < lage[o][0] + breit(o) + 4 && lage[u][1] < lage[o][1] + 32) { lage[u][1] = lage[o][1] + 32; if (lage[u][1] > h - 34) { lage[u][1] = h - 34; lage[o][1] = h - 66; } }
-      schilder.forEach((e, j) => { e.style.transform = `translate(${lage[j][0]}px,${lage[j][1]}px)`; });
-    }];
-  }
   /** Kamera: ganzes Kabel oder ein Ende von nahem */
   function schau(sofort) {
     const k = K[nr], motor = k.m && D.motoren[k.m - 1].seite; buehne.wurzel.updateMatrixWorld(); const kugel = new T.Sphere();
@@ -29,7 +19,7 @@ export function kabelplan({ D, buehne, T, $, neu, merk, css, zwei, zuSchritt }) 
   }
   function zeige(n, sofort) {
     nr = n; nah = null; const k = K[n], g = gruppe(k.g), [voll, glas, arm] = D.kabelteile, hell = k.teil ?? -1; merk.setz('kabelwo', k.id);
-    buehne.zeigePlan(hell < 0 || voll.includes(hell) ? voll : [...voll, hell], (k.g === 'm' ? [...glas, ...arm] : glas).filter(i => i !== hell), hell); buehne.zeigeKabel(g, n); beschrifte(k); schau(sofort);
+    buehne.zeigePlan(hell < 0 || voll.includes(hell) ? voll : [...voll, hell], (k.g === 'm' ? [...glas, ...arm] : glas).filter(i => i !== hell), hell); buehne.zeigeKabel(g, n); buehne.schilde([0, 1].map(j => [k.e[j], ende(k, j)]), () => nah); schau(sofort);
     $('titel').textContent = k.g === 'm' ? k.von : k.n; $('wo').textContent = `${SORTEN[k.g][1]}, ${g.indexOf(n) + 1} von ${g.length}`; document.title = $('titel').textContent + ' – Kabelplan'; $('sagt').textContent = '';
     document.querySelectorAll('#sorte button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === k.g));
     $('enden').replaceChildren(...[['von', k.von], ['nach', k.nach]].map(([a, t], j) => { const b = neu('button'); b.append(neu('span', '', a), neu('b', '', t)); b.setAttribute('aria-pressed', false); b.setAttribute('aria-label', `${a} ${t}, von nahem zeigen`); b.onclick = () => { nah = nah === j ? null : j; schau(); }; return b; }));
@@ -52,9 +42,9 @@ export function kabelplan({ D, buehne, T, $, neu, merk, css, zwei, zuSchritt }) 
     /** was: 'strom', 'daten', 'motoren', eine Kabel-Kennung wie 'm05' oder leer (= wo man zuletzt war) */
     auf(was, sofort) {
       const g = Object.keys(SORTEN).find(x => SORTEN[x][0] === was), i = K.findIndex(k => k.id === (was || merk.lies('kabelwo'))); plan.offen = true;
-      $('plan').hidden = $('schritt').hidden = true; $('kabel').hidden = false; $('uebersicht').setAttribute('aria-pressed', false); $('roentgen').hidden = true; $('kabelzu').hidden = false; zeige(g ? erste(g) : i < 0 ? 0 : i, sofort);
+      $('plan').hidden = $('schritt').hidden = $('rep').hidden = true; $('kabel').hidden = $('fuss').hidden = false; $('uebersicht').setAttribute('aria-pressed', false); $('roentgen').hidden = true; $('kabelzu').hidden = false; $('kabelzu').textContent = zuText(); zeige(g ? erste(g) : i < 0 ? 0 : i, sofort);
     },
-    zu() { plan.offen = false; $('kabel').hidden = true; $('roentgen').hidden = false; $('kabelzu').hidden = true; $('nochmal').textContent = 'Nochmal'; schilder.forEach(e => { e.hidden = true; }); zuSchritt(); },
+    zu() { plan.offen = false; $('kabel').hidden = true; $('roentgen').hidden = false; $('kabelzu').hidden = true; $('nochmal').textContent = 'Nochmal'; buehne.schilde([]); zuSchritt(); },
     geh(d) { const g = gruppe(K[nr].g), i = g[g.indexOf(nr) + d]; if (i !== undefined) zeige(i); },
     zurueck() { plan.geh(-1); },
     weiter() {
@@ -65,6 +55,6 @@ export function kabelplan({ D, buehne, T, $, neu, merk, css, zwei, zuSchritt }) 
     tippe(x, y) { const i = buehne.tippeKabel(x, y, gruppe(K[nr].g)); if (i === null) return false; if (i !== nr) zeige(i); return true; },
     get nr() { return nr; }, K, fertig
   };
-  $('kabelzu').onclick = () => plan.zu(); $('kloesch').onclick = () => { for (const i of gruppe(K[nr].g)) fertig.delete(K[i].id); merk.setz('kabel', [...fertig]); zeige(nr); };
+  $('kloesch').onclick = () => { for (const i of gruppe(K[nr].g)) fertig.delete(K[i].id); merk.setz('kabel', [...fertig]); zeige(nr); };
   return plan;
 }

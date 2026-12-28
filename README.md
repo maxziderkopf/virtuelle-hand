@@ -10,6 +10,7 @@ Eine steuerbare 3D-Roboterhand im Browser. Sie zeigt eine Hand aus dem 3D-Drucke
 - **Motoren**: zeigt, welcher Motor gerade was tut
 - **Echte Hand**: verbindet sich über WLAN mit einem ESP32
 - **Bauen**: 3D-Anleitung in 91 Schritten, mit jedem Teil, jeder Schraube und dem passenden Werkzeug
+- **Reparieren**: Motor antippen, dann zeigt die App in 3D, wie man ihn tauscht, ein Seil ersetzt oder nachspannt
 
 Ein Aufpasser verhindert, dass Finger und Daumen zusammenstoßen.
 
@@ -94,6 +95,7 @@ Die Schrift kommt von Google Fonts. Für die Sprache nutzt der Browser seinen ei
 | `web/hand_daten.json`, `web/hand_netze.bin` | Form und Maße, erzeugt von `bau_daten.py` aus der Konstruktion (die liegt nicht in diesem Repository) |
 | `web/bauen.html`, `web/bauen.js` | Bauanleitung in 3D |
 | `web/kabel.js` | Kabelplan in 3D: 51 Einträge (Strom, Daten, Motoren), jedes Kabel von wo nach wo. Öffnen: Bauen → Übersicht → Kabelplan, oder `web/bauen.html?kabel=m05` |
+| `web/reparatur.js` | Reparatur-Hilfe in 3D: 24 Motoren, 43 Seile, 22-mal Nachspannen. Öffnen: Motoren → Motor antippen → „reparieren“, oder `web/bauen.html?reparatur=15` |
 | `web/bau_daten.json`, `web/bau_netze.bin` | Schritte, Teile und Schrauben dafür (vereinfachte Formen, keine Druckdateien), erzeugt in `zusammenbau/` |
 | `web/mp/` | Hand-Erkennung MediaPipe |
 | `web/funk.js` | Verbindung zum ESP32 |
@@ -115,6 +117,7 @@ node test_greifen.mjs
 
 `zusammenbau/folge.py` enthält die Reihenfolge und alle Texte der Bauanleitung. `pruefen.py` rechnet nach, ob jedes Teil, jede Schraube und der Inbus-Schlüssel an seinen Platz kommen. `test_bauen.mjs` sucht die besten Blickwinkel und spielt die Seite durch.
 `zusammenbau/kabel.py` rechnet alle Kabelwege und prüft sie: nichts stößt an, die Schaltung hat keinen Kurzschluss, jede Klemme hat genug Plätze, alles passt durch das Rohr im Drehteller. Kabeldicke und Stecker-Maße sind angenommen, bis die echten Teile gemessen sind.
+`zusammenbau/reparatur.py` enthält alle Schritte und Texte der Reparatur-Hilfe. Es rechnet nach, ob jeder Handgriff an der fertigen Hand frei ist und ob am Ende alles wieder dran ist. `reparatur.py blicke` sucht für jede Stelle einen Blick, der nicht verdeckt ist. `node test_bauen.mjs reptest` spielt alle Reparaturen in der App durch.
 Nach einer Änderung an der Konstruktion reicht `python -X utf8 alles_neu.py`: rechnet virtuelle Hand, ESP32-Zahlen und Bauanleitung neu, sucht die Blickwinkel, zählt die Fassung hoch und testet. Fehlt ein neues Teil in `folge.py`, bricht es ab.
 
 `test_browser.mjs` öffnet die ganze Seite in einem unsichtbaren Chrome und spielt ihr eine gezeichnete Hand als Kamera vor.

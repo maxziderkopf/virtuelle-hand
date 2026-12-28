@@ -4,6 +4,7 @@ import json, math, os, pickle
 import numpy as np
 import folge as F
 import kabel as KA
+import reparatur as RE
 from teile import ROH, HIER
 WEB = os.path.join(os.path.dirname(HIER), 'web')
 I, bin_ = F.I, bytearray()
@@ -73,6 +74,9 @@ for k, x in I.items():
     v = np.asarray(x['m'].to_mesh().vert_properties)[:, :3] - p; v = v - np.outer(v @ a, a); q = v[np.linalg.norm(v, axis=1).argmax()]; q = q / np.linalg.norm(q)      # Ecke der Mutter
     nr[k] = len(teile); teile.append(dict(t=typen[t], p=fl(p), a=fl(a, 4), q=fl(q, 4)))
 
+typen.setdefault(RE.KREUZ, len(typen))                                                   # nur fuer die Reparatur-Hilfe: kleine Schraube in der Mitte der Rolle, steht nicht in der Bauanleitung
+for k, x in RE.MITTE.items(): nr[k] = len(teile); teile.append(dict(t=typen[RE.KREUZ], p=fl(x['p']), a=fl(x['a'], 4), q=fl(x['q'], 4)))
+
 # ------------------------------------------------------------------ Seile
 seile = []
 paar = {}
@@ -80,7 +84,8 @@ for s in F.SEILE:
     d = dict(g=F.LANG.get(s['gruppe'], {'D': 'Daumen', 'W': 'Handfläche', 'HG': 'Handgelenk'}.get(s['gruppe'])), n=s['name'], lr=round(s['lr']))
     r = duenn(s['rohr']).astype(np.float32); d['r'] = [ablegen(r), len(r)]
     if s['motor']:
-        q = duenn(s['seil']).astype(np.float32); d.update(m=s['motor'], ls=int(math.ceil((s['ls'] + 100) / 10) * 10), s=[ablegen(q), len(q)], b=paar.setdefault(s['motor'], 0)); paar[s['motor']] += 1
+        c, k, j = RE.rolle_punkte(len(seile)); w = np.asarray(s['seil'], float); st = [duenn(w[a:b + 1]) for a, b in ((0, c), (c, k), (k, j), (j, len(w) - 1))]      # feste Punkte: Loch, Ende auf der Rolle, Schlauch-Ende
+        q = np.vstack([st[0]] + [x[1:] for x in st[1:]]).astype(np.float32); d['o'] = [int(x) for x in np.cumsum([len(x) - 1 for x in st[:3]])]; d.update(m=s['motor'], ls=int(math.ceil((s['ls'] + 100) / 10) * 10), s=[ablegen(q), len(q)], b=paar.setdefault(s['motor'], 0)); paar[s['motor']] += 1
         if 'huelse' in s: d['h'] = fl(s['huelse'][0], 2) + fl(s['huelse'][1], 4)
     seile.append(d)
 
@@ -153,9 +158,16 @@ for j, s in enumerate(F.SCHRITTE):
     if b: q['blick'] = b
     schritte.append(q)
 assert zug_nr == len(ERG)
+wo_neu = {}                                                                               # Teil -> Schritt, in dem es eingebaut wird: von dort kommt der Blick fuer die Reparatur-Hilfe
+for q in schritte:
+    for v in q.get('varianten', [q]):
+        for z in v['z']:
+            for i in z['n']:
+                if not z.get('schon') and v['bg'] == 'arm': wo_neu.setdefault(i, q)
+rep = RE.fuer_app(nr, fl, K_NR, lambda k: k and (wo_neu.get(nr[k], {}).get('blick') or {}).get('r'))
 D = dict(kapitel=F.KAPITEL, schritte=schritte, gruppen={k: [nr[q] for q in v] for k, v in F.DA.items()}, formen=list(formen.values()), teile=[{**t, 'n': schoen(t['n'])} if 'n' in t else t for t in teile],
          typen=[dict(n=t[0], k=t[1], d=t[2], l=t[3]) for t in typen], seile=seile, motoren=motoren,
-         kabel=kabel, details=details, kabelteile=[[nr[k] for k in l] for l in (KA.VOLL, KA.GLAS, KA.GLAS_ARM)])
+         kabel=kabel, rep=rep, details=details, kabelteile=[[nr[k] for k in l] for l in (KA.VOLL, KA.GLAS, KA.GLAS_ARM)])
 json.dump(D, open(os.path.join(WEB, 'bau_daten.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, separators=(',', ':'))
 open(os.path.join(WEB, 'bau_netze.bin'), 'wb').write(bytes(bin_))
 print('%d Schritte, %d Formen, %d Dreiecke, %d Schrauben-Sorten | bau_daten.json %.0f kB, bau_netze.bin %.2f MB' % (len(schritte), len(formen), sum(f['i'][1] for f in formen.values()) // 3, len(typen), os.path.getsize(os.path.join(WEB, 'bau_daten.json')) / 1e3, len(bin_) / 1e6))

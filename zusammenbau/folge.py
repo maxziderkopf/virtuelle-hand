@@ -213,7 +213,7 @@ schritt('Seil „wölben zu“', 'Schiebe das Seil von oben schräg durch das Lo
 # ------------------------------------------------------------------ 11 Motoren an den Arm
 K('Motoren an den Arm', 'Erst die 5 unten, dann links, dann rechts, zuletzt oben. Die Nummer steht auch auf der Achse.')
 def motor_text(i):
-    return ['Führe die 2 Seile durch den Halter und schraube den Motor mit 2 langen Schrauben an.', 'Lege beide Seile in die Rille der Rolle und unter die Klemm-Schraube. Straff ziehen, festschrauben, Rest abschneiden.']
+    return ['Führe die 2 Seile durch den Halter und schraube den Motor mit 2 langen Schrauben an.', 'Lege beide Seile in die Rille der Rolle und unter die Klemm-Schraube. Straff ziehen, festschrauben.', 'Lass je 3 cm Seil stehen und klebe die Enden außen auf die Rolle. Die brauchst du, falls du später etwas reparierst.']
 def motor_an(i):
     m = MODS[i - 1]; r = [k for k, s in enumerate(SEILE) if s['motor'] == i]
     unten = m['seite'] == 'unten'
@@ -233,7 +233,7 @@ K('Kabel und Boden', 'Alle 22 Kabel laufen durch die Mitte vom Drehteller nach u
 schritt('Kabel nach unten führen', 'Stecke an jedes Motor-Kabel eine Verlängerung und sichere die Stelle mit Klebeband.', 'Führe die Kabel durch das Rohr im Drehteller nach unten.', 'Lege die 12 Kabel von Motor 01 bis 12 nach vorn und die 10 von 13 bis 22 nach hinten. Klemme sie mit den 2 Riegeln fest.',
         app='kabel-motoren', kabel=lambda k: k.get('m', 99) <= 22, kurz=True, tipp='Lass im Rohr 1 cm Luft. Der Arm dreht sich, und die Kabel drehen sich mit. Unter dem Riegel darf keine Steckstelle liegen.')
 z('arm', ['Kabel-Riegel #1', 'Kabel-Riegel #2']); z('arm', S('Kabel-Riegel'), 'schraube')
-schritt('Stecken und schließen', 'Lege den Sockel auf seine Vorderwand und die Bodenplatte wie ein aufgeklapptes Buch davor.', 'Schließe die 2 Kabel vom Kippschalter wieder an: eins in Klemme 1, eins an Vin+ vom Strom-Messer. Stecke dann Motor 01 bis 12 an Platine A, Platz 1 bis 12, und Motor 13 bis 24 an Platine B, Platz 1 bis 12.', 'Teste jeden Motor in der App. Klappe den Boden zu und drehe 4 Schrauben von außen ein.', app='kabel-motoren', kabel=lambda k: k['g'] == 'm' or k['id'] in ('s2', 's3'), tipp='Braunes Kabel ist GND. Es kommt an die Seite, an der GND steht.')
+schritt('Stecken und schließen', 'Lege den Sockel auf seine Vorderwand und die Bodenplatte wie ein aufgeklapptes Buch davor.', 'Schließe die 2 Kabel vom Kippschalter wieder an: eins in Klemme 1, eins an Vin+ vom Strom-Messer. Stecke dann Motor 01 bis 12 an Platine A, Platz 1 bis 12, und Motor 13 bis 24 an Platine B, Platz 1 bis 12.', 'Teste in der App jede Bewegung mit den Reglern. Klappe den Boden zu und drehe 4 Schrauben von außen ein.', app='kabel-motoren', kabel=lambda k: k['g'] == 'm' or k['id'] in ('s2', 's3'), tipp='Braunes Kabel ist GND. Es kommt an die Seite, an der GND steht.')
 fuege('arm', 'boden', d=[(0, 0, -1)]); z('arm', S('Bodenplatte an Haube'), 'schraube')
 
 # ------------------------------------------------------------------ 13 Haut
@@ -241,7 +241,7 @@ K('Haut und Polster', 'Erst wenn sich alles bewegt und die Seile gespannt sind.'
 hs = lambda *b: [k for k in S('Haut') if any(ort(2, a, a + 40)(k) and (mitte(k)[1] > 0) == u for a, u in b)]
 for h, b in (('Haut unten hinten', [(70, True)]), ('Haut oben hinten', [(70, False), (165, False)]), ('Haut unten vorn', [(340, True)]), ('Haut oben vorn', [(340, False), (255, False)])):
     wo = h.replace('Haut ', ''); mu = M('Haut', an(h)) if 'unten' in h else []
-    schritt('Schale %s' % wo, *((['Lege 2 Muttern in die Laschen der Schale.'] if mu else []) + ['Setze die Schale gerade auf und drehe die Senkkopf-Schrauben ein.']), tipp='Nimmst du später nur die Schale oben vorn ab, kommst du an die Motoren 01 bis 10 heran, außer 06 und 10.' if h == 'Haut oben vorn' else '')
+    schritt('Schale %s' % wo, *((['Lege 2 Muttern in die Laschen der Schale.'] if mu else []) + ['Setze die Schale gerade auf und drehe die Senkkopf-Schrauben ein.']), tipp='Musst du später noch einmal an einen Motor? Tippe in der Übersicht auf „Reparieren“. Dort siehst du, welche Schalen ab müssen.' if h == 'Haut oben vorn' else '')
     z('h_' + h, h)
     if mu: z('h_' + h, mu, 'mutter')
     fuege('arm', 'h_' + h, d=[(0, 1 if 'unten' in h else -1, 0)]); z('arm', hs(*b), 'schraube')

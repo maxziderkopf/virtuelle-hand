@@ -1,5 +1,5 @@
 """Bringt die ganze App auf den Stand der Konstruktion (konzept_c, fusion_c): virtuelle Hand, ESP32-Zahlen, Bauanleitung, Tests.
-    python -X utf8 alles_neu.py            rechnet alles neu und prueft (ca. 2 Minuten), laedt nichts hoch
+    python -X utf8 alles_neu.py            rechnet alles neu und prueft (ca. 3 Minuten), laedt nichts hoch
 Meldet am Ende, ob sich etwas geaendert hat, ob der ESP32 neu bespielt werden muss und ob ein neues Teil in folge.py fehlt."""
 import json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -24,7 +24,8 @@ def parallel(*jobs):
 
 def anleitung():
     lauf('Teile holen', *PY, 'teile.py', 'neu', ordner=BAU); lauf('Reihenfolge vollständig', *PY, 'folge.py', ordner=BAU)
-    parallel(lambda: lauf('Kommt man überall dran', *PY, 'pruefen.py', ordner=BAU), lambda: lauf('Kabel passen überall durch', *PY, 'kabel.py', ordner=BAU)); lauf('Daten der Anleitung', *PY, 'daten.py', ordner=BAU)
+    parallel(lambda: lauf('Kommt man überall dran', *PY, 'pruefen.py', ordner=BAU), lambda: lauf('Kabel passen überall durch', *PY, 'kabel.py', ordner=BAU))
+    lauf('Blicke der Reparatur-Hilfe', *PY, 'reparatur.py', 'blicke', ordner=BAU); parallel(lambda: lauf('Daten der Anleitung', *PY, 'daten.py', ordner=BAU), lambda: lauf('Reparaturen gehen alle', *PY, 'reparatur.py', ordner=BAU))
 
 
 def blicke():
@@ -51,7 +52,7 @@ if __name__ == '__main__':
     vorher = ('web/hand_daten.json', 'web/hand_netze.bin', 'web/bau_daten.json', 'web/bau_netze.bin', 'esp32/roboterhand/handdaten.h')
     parallel(lambda: lauf('Virtuelle Hand', *PY, 'bau_daten.py'), anleitung)
     lauf('Zahlen für den ESP32', 'node', 'esp32/daten.mjs'); blicke(); fassung()
-    gut = all(parallel(lambda: lauf('Test Rechenkern', 'node', 'test_kern.mjs', pflicht=False), lambda: lauf('Test Bauanleitung', 'node', 'test_bauen.mjs', 'test', pflicht=False),
+    gut = all(parallel(lambda: lauf('Test Rechenkern', 'node', 'test_kern.mjs', pflicht=False), lambda: lauf('Test Bauanleitung', 'node', 'test_bauen.mjs', 'test', pflicht=False), *[lambda t=t: lauf('Test Reparatur-Hilfe %d' % t, 'node', 'test_bauen.mjs', 'reptest', str(t), '3', pflicht=False) for t in range(3)],
                        lambda: lauf('Test Kamera', 'node', 'test_kamera.mjs', pflicht=False), *[lambda t=t: lauf('Test Gesten-Wechsel %d' % t, 'node', 'test_wechsel.mjs', str(t), pflicht=False) for t in (0, 3)],
                        *[lambda t=t: lauf('Test Greifen %d' % t, 'node', 'test_greifen.mjs', str(t), '3', pflicht=False) for t in range(3)]))                    # klemmt es hier nach einer Aenderung an Fingern oder Daumen: griffe/LIESMICH.md
     stand = subprocess.run(['git', 'diff', '--name-only', 'HEAD', '--', *vorher], cwd=HIER, capture_output=True).stdout.decode('utf-8', 'replace').split()        # gegen den hochgeladenen Stand, nicht gegen den letzten Lauf

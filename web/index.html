@@ -44,7 +44,7 @@ p{margin:0 0 12px}.leise{color:var(--leise);font-size:15px}
 .gesten.drei{grid-template-columns:repeat(3,minmax(0,1fr))}.gesten+.leise{margin-top:10px}
 .geste{background:var(--feld);border-radius:14px;padding:6px 2px 10px;font-weight:600;font-size:14px;line-height:1.15;position:relative;width:100%}
 .geste img{display:block;width:100%;aspect-ratio:1;object-fit:contain;margin-bottom:2px}
-.knopf{background:var(--feld);border-radius:14px;padding:10px 14px;font-weight:600}
+.knopf{background:var(--feld);border-radius:14px;padding:10px 14px;font-weight:600}#reparieren{display:flex;align-items:center;justify-content:center;min-height:48px;margin:8px 0 12px;color:inherit;text-decoration:none}#reparieren[hidden]{display:none}#reparieren.zurueck{position:sticky;top:8px;z-index:2;font-weight:800;box-shadow:0 0 0 8px var(--bg),0 12px 14px var(--bg)}main:has(.zurueck:not([hidden])){scroll-padding-top:76px}
 .an{background:var(--aktiv)!important;color:var(--aufaktiv)}
 .zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .zahlen{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.zahlen button{font-size:22px;font-weight:800;padding:0;min-height:56px}
@@ -53,7 +53,7 @@ form{display:flex;gap:8px;margin-top:10px}form input{flex:1;font-size:16px;min-h
 .haupt{background:var(--aktiv);color:var(--aufaktiv);border-radius:14px;font-weight:800;padding:0 20px;min-height:48px}
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}.chips button{border-radius:22px;padding:0 6px;background:var(--feld);font-weight:600;font-size:15px}
 .regler{margin-bottom:14px}.regler label{display:flex;justify-content:space-between;gap:8px;font-weight:600}.regler output{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap}
-.regler small{display:block;min-height:19px;font-size:14px;color:light-dark(#b32f10,#ffab96);font-weight:600}
+.gemeint{box-shadow:0 0 0 3px var(--koralle);border-radius:14px;scroll-margin:12px}.regler.gemeint{padding:10px 14px 4px}.regler small{display:block;min-height:19px;font-size:14px;color:light-dark(#b32f10,#ffab96);font-weight:600}
 input[type=range]{appearance:none;width:100%;height:44px;margin:0;background:none;touch-action:pan-y}
 input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--aktiv) var(--p,50%),var(--feld2) var(--p,50%))}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:30px;height:30px;border-radius:50%;background:var(--koralle);margin-top:-10px;border:3px solid var(--bg)}
@@ -118,7 +118,7 @@ ol{margin:14px 0;padding-left:22px}li{margin-bottom:8px}#verlauf li{margin:0}sel
     <ul id="verlauf"></ul>
   </section>
   <section id="motoren" hidden><p class="leise">Tippe einen Motor an, dann leuchtet er im Arm auf. Der Balken zeigt seinen Winkel von 0 bis 180°.</p>
-    <p id="richttext" role="status"></p><button class="haupt" id="richtstart" type="button" disabled>Motoren einrichten</button>
+    <a class="knopf" id="reparieren" hidden></a><p id="richttext" role="status"></p><button class="haupt" id="richtstart" type="button" disabled>Motoren einrichten</button>
     <div id="motorliste"></div>
     <div id="richten" hidden>
       <h2><span id="rname"></span> <output id="rwinkel"></output></h2>

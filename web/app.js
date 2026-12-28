@@ -3,7 +3,7 @@ import { Hand, GESTEN, FOLGEN, GRIFFE, FINGER_NAME, befehl, zahl } from './kern.
 import { Bild } from './bild.js';
 import { uebersetze, Glatt, Ruhig, KNOCHEN } from './kamera.js';
 import { Funk, erlaubnis, sauber } from './funk.js';
-const FASSUNG = 12;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
+const FASSUNG = 13;                                                       // bei jeder Aenderung hier UND in sw.js hochzaehlen
 
 const $ = id => document.getElementById(id), alleKinder = (e, s) => [...e.querySelectorAll(s)];
 const merk = { lies(k, sonst) { try { return JSON.parse(localStorage.getItem('hand.' + k)) ?? sonst; } catch { return sonst; } }, setz(k, w) { try { localStorage.setItem('hand.' + k, JSON.stringify(w)); } catch { /* ohne Speicher geht alles, nur nichts bleibt */ } } };
@@ -48,7 +48,7 @@ function zeige(t) {
   tab = t; for (const b of alleKinder(document, '[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
   for (const s of alleKinder(document, 'main section')) s.hidden = s.id !== t;
   document.querySelector('main').scrollTop = 0; merk.setz('tab', t);
-  if (t === 'regler') zeigeRegler(); if (t === 'motoren') { motorWerte(); zeigeRichten(); }
+  if (t === 'regler') { zeigeRegler(); zeigeReparatur(); } if (t === 'motoren') { motorWerte(); zeigeRichten(); }
   if (t !== 'motoren') { bild.zeigeMotor(0); richteAus(); } $('funk').setAttribute('aria-pressed', t === 'verbinden');
 }
 for (const b of alleKinder(document, '[data-tab]')) b.onclick = () => zeige(b.dataset.tab);
@@ -108,7 +108,7 @@ for (const [g, n] of Object.entries(GRUPPEN)) { const b = neu('button', '', n); 
 function zeigeRegler(bauen) {
   if (bauen || !Object.keys(schieber).length || !(idsVon(gruppe)[0] in schieber)) {
     for (const b of alleKinder($('gruppen'), 'button')) b.classList.toggle('an', b.dataset.gr === gruppe);
-    schieber = {}; $('schieber').replaceChildren(...idsVon(gruppe).map(id => {
+    $('null').classList.remove('gemeint'); schieber = {}; $('schieber').replaceChildren(...idsVon(gruppe).map(id => {
       const b = hand.bew[id], w = neu('div', 'regler'), l = neu('label'), o = neu('output'), e = neu('input'), s = neu('small');
       Object.assign(e, { type: 'range', id: 'r_' + id, min: b.von, max: b.bis, step: 1 }); l.htmlFor = e.id;
       l.append(neu('span', '', KURZ[id] || KURZ[id.slice(-2)]), o); w.append(l, e, s);
@@ -135,7 +135,14 @@ const zeilen = hand.motoren.map(m => {
 function waehle(nr) {
   gewaehlt = nr; zeilen.forEach((z, k) => z.b.classList.toggle('an', hand.motoren[k].motor === nr)); if (nr && !bild.technikAn) technik(true); if (nr && !bild.ganz) ganz(true); bild.zeigeMotor(nr);
   if ($('richten').offen) { if (nr) richteMotor(nr); else richteAus(); }
+  zeigeReparatur();
 }
+/** Weg zur Reparatur-Hilfe (bauen.html): unter dem gewaehlten Motor, oder oben (bei den Motoren und den Reglern) zurueck zur laufenden Reparatur */
+function zeigeReparatur() {
+  const laeuft = !!merk.lies('bau.rep')?.an, a = $('reparieren'), da = !self.claude && (laeuft || gewaehlt && !$('richten').offen); a.hidden = !da; if (!da) return;
+  a.textContent = laeuft ? 'Zurück zur Reparatur' : `Motor ${gewaehlt} reparieren`; a.href = 'bauen.html?reparatur' + (laeuft ? '' : '=' + gewaehlt); a.classList.toggle('zurueck', laeuft); if (laeuft) $(tab === 'regler' ? 'gruppen' : 'richttext').before(a); else zeilen[gewaehlt - 1].b.after(a);
+}
+addEventListener('pageshow', e => { if (e.persisted) zeigeReparatur(); });
 function motorWerte() { hand.motorWinkel().forEach((w, k) => { const t = Math.round(w) + '°'; if (zeilen[k].o.textContent !== t) { zeilen[k].o.textContent = t; zeilen[k].i.style.setProperty('--w', w / 180); } }); }
 
 // ---------------------------------------------------------------- Motoren einrichten (nur mit der echten Hand)
@@ -151,7 +158,7 @@ function richteMotor(nr) {
 }
 let ruht = 0;                                                            // ab dann steht der Motor an seinem neuen Winkel: Er dreht 90° je Sekunde
 function fahre(nr, w) { const r = funk.richtet, z = Math.max(0, Math.min(180, w)); ruht = performance.now() + 700 + (r?.motor === nr ? Math.abs(z - r.winkel) / 90 * 1000 : 1000); funk.richte(nr, z); zeigeRichten(); }
-function richteAus() { if (!$('richten').offen) return; $('richten').offen = false; $('richten').hidden = true; funk.fertig(); zeigeRichten(); }
+function richteAus() { if (!$('richten').offen) return; $('richten').offen = false; $('richten').hidden = true; funk.fertig(); zeigeRichten(); zeigeReparatur(); }
 function zeigeRichten() {
   const an = funk.an && !!funk.kal, offen = $('richten').offen; $('richtstart').disabled = !an; $('richtstart').textContent = offen ? 'Einrichten beenden' : 'Motoren einrichten';
   $('richttext').textContent = !an ? 'Zum Einrichten der echten Motoren zuerst unten links auf „Hand verbinden“ tippen.' : funk.hand === 'stromlos' ? 'Die Motoren haben keinen Strom. Schalte den Kippschalter am Sockel ein.' : !funk.info.motoren ? 'Der ESP32 findet noch keine Motor-Platine. Du kannst dir alles ansehen, es dreht sich aber nichts.' : offen ? 'Es dreht sich immer nur der gewählte Motor. Am besten ist sein Seil dabei noch ab.' : 'Hier stellst du jeden echten Motor einmal richtig ein.';
@@ -359,8 +366,11 @@ stelle(); new ResizeObserver(() => { bild.groesse(); bild.zeichne(0); }).observe
 zeigeEigene(); markiere('offen'); zeigeRegler(true); zeigeFunk();
 if (!self.claude && merk.lies('verbunden', false)) erlaubnis().then(e => { if (e === 'granted') funk.verbinde(); });                 // letztes Mal verbunden und erlaubt: von allein
 const start = d => {
-  const u = new URLSearchParams(location.search).get('tab'); if (u) history.replaceState(null, '', location.pathname);                    // aus der Bauanleitung: ./?tab=verbinden
+  const p = new URLSearchParams(location.search), u = p.get('tab'), m = +p.get('motor'); if (u) history.replaceState(null, '', location.pathname);                    // aus der Bauanleitung: ./?tab=verbinden, aus der Reparatur-Hilfe: ./?tab=motoren&motor=5 oder ./?tab=regler&motor=5 (mit &gerade: Knopf „Diese Gruppe gerade stellen“)
   const t = d?.tab || u || merk.lies('tab', 'gesten'); zeige($(t) ? t : 'gesten'); if (d?.q) { hand.setzeStellung(d.q, true); stelle(); if (d.titel) sagt(d.titel); markiere(d.aktiv ?? ''); }
+  zeigeReparatur(); if (!(m >= 1 && m <= 24)) return;
+  if (u === 'motoren') { waehle(m); zeilen[m - 1].b.scrollIntoView({ block: 'center' }); }
+  if (u === 'regler') { const { id } = hand.motoren[m - 1]; gruppe = Object.keys(GRUPPEN).find(g => idsVon(g).includes(id)); zeigeRegler(true); const w = p.has('gerade') ? $('null') : schieber[id].e.parentElement; w.classList.add('gemeint'); w.scrollIntoView({ block: 'nearest' }); }
 };
 self.claude?.hot?.snapshot?.(() => ({ tab, q: hand.q, titel: $('titel').textContent, aktiv }));
 if (self.claude?.hot?.ready) self.claude.hot.ready(start); else start(self.claude?.hot?.data);

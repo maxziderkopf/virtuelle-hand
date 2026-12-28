@@ -230,7 +230,7 @@ def seil_ersetzen(r):
     a_schalen_dran(A, weg)
 
 
-# Die 8 Seile durch die Mitte vom Daumen: Durch den Daumenballen findet ein neues Seil allein (nachgerechnet rund 9 von 10 Versuchen), an den Gelenken davor
+# Die 8 Seile durch die Mitte vom Daumen: Durch den Daumenballen findet ein neues Seil allein (nachgerechnet rund 9 von 10 Versuchen, die zwei Roll-Seile 5 bis 8 von 10), an den Gelenken davor
 # muss man helfen (am_gelenk). Aber zwischen Daumen und
 # Fuss-Platte warten 8 Loecher dicht nebeneinander, blind trifft es dort nur in 0 ... 9 von 100 Versuchen sein eigenes. Darum geht der Daumen dafuer 2 cm
 # von der Hand weg: Die Platte bleibt dran, die anderen 9 Seile stecken noch in ihren Loechern, genau eins ist frei.
